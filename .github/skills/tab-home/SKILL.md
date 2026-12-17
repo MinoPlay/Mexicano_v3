@@ -60,6 +60,7 @@ The page is implemented by `renderHome(container, params)` in `js/desktop/pages/
 - `js/components/notification-bell.js` — `renderNotificationBell`.
 - `js/desktop/components/nav.js` — desktop `renderNav()` creates the left `nav.side-nav` shell used around this page.
 - `desktop/css/desktop.css` — desktop layout classes used here, including `dash-grid`, `span-6`, `span-12`, `panel`, `kpi-row`, and `kpi`.
+- `css/pages.css` — draws the court illustration, header lights, and hats using `home-latest-header`, `home-header`, and `christmas-hat` in both Home renderers. These hooks are decorative and only styled when the Christmas theme is enabled.
 
 ## Data
 - Store/localStorage keys read directly or through helpers:
@@ -92,6 +93,7 @@ Home has no sub-tabs. It has these dashboard sections:
 - `.github/features/home-current-month.md` — Home current-month table behavior and route-scoped loading.
 - `.github/features/player-ranking.md` — related ranking expectations for match-derived player stats.
 - `.github/features/desktop-ui.md` — desktop dashboard and shell layout changes.
+- `.github/features/christmas-theme.md` — seasonal palette and Home's Latest Tournament styling.
 
 ## Update Protocol
 Update this skill whenever `js/desktop/pages/home.js` dashboard render logic, data shape, sorting, sections, player links, or route hydration changes, or when the linked feature MDs change.

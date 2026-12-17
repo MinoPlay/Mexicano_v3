@@ -11,6 +11,15 @@ import { authEventKey, currentDeployId, isDesktopPath } from './deploy-env.js';
 import { createRouteLoader } from './services/route-loader.js';
 import { perfStart } from './services/perf.js';
 
+const CHRISTMAS_THEME_ENABLED = true;
+document.documentElement.toggleAttribute('data-christmas-theme', CHRISTMAS_THEME_ENABLED);
+if (CHRISTMAS_THEME_ENABLED) {
+  const snow = document.createElement('div');
+  snow.className = 'christmas-snow';
+  snow.setAttribute('aria-hidden', 'true');
+  document.body.prepend(snow);
+}
+
 const desktop = isDesktopPath(location.pathname);
 const ui = desktop ? await import('./desktop/ui.js') : await import('./ui.js');
 const pageContainer = document.getElementById('page-container');

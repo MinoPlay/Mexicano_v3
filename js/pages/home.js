@@ -475,8 +475,8 @@ export function renderHome(container, params) {
   }
 
   container.innerHTML = `
-    <header class="page-header">
-      <h1 id="home-title" style="cursor:pointer;user-select:none;display:flex;align-items:center;gap:var(--space-xs);" title="Tap to clear cached data">🎾 Mexicano v${APP_VERSION}${currentDeployId() ? ` · preview:${currentDeployId()}` : ''}<button id="app-refresh-btn" type="button" title="Refresh to latest version" style="background:none;border:none;padding:0;color:inherit;font:inherit;cursor:pointer;line-height:1;">↻</button></h1>
+    <header class="page-header home-header">
+      <h1 id="home-title" class="christmas-hat" style="cursor:pointer;user-select:none;display:flex;align-items:center;gap:var(--space-xs);" title="Tap to clear cached data">🎾 Mexicano v${APP_VERSION}${currentDeployId() ? ` · preview:${currentDeployId()}` : ''}<button id="app-refresh-btn" type="button" title="Refresh to latest version" style="background:none;border:none;padding:0;color:inherit;font:inherit;cursor:pointer;line-height:1;">↻</button></h1>
       <div class="flex items-center gap-sm" id="home-header-right"><a class="text-sm" id="open-desktop-ui">Desktop UI</a></div>
     </header>
     <div class="page-content" style="padding-left:0;padding-right:0;">
@@ -491,8 +491,8 @@ export function renderHome(container, params) {
           </a>` : ''}
 
       <div class="card" style="margin:0 0 var(--space-md);border-radius:0;padding:0;overflow:hidden;border-left:none;border-right:none;background:none;border-top:none;border-bottom:none;">
-        <div class="card-header" style="padding:var(--space-md);">
-          <span class="card-title">Latest Tournament</span>
+        <div class="card-header home-latest-header" style="padding:var(--space-md);">
+          <span class="card-title christmas-hat">Latest Tournament</span>
           ${latestDate ? `<span class="text-sm text-secondary">${formatDate(latestDate)}</span>` : ''}
         </div>
         ${latestTournamentStats.length === 0 ? `
@@ -508,7 +508,7 @@ export function renderHome(container, params) {
 
       <div class="card" style="margin:0 0 var(--space-md);border-radius:0;padding:0;overflow:hidden;border-left:none;border-right:none;background:none;border-top:none;border-bottom:none;">
         <div class="card-header" style="padding:var(--space-md);">
-          <span class="card-title">Current Month</span>
+          <span class="card-title christmas-hat">Current Month</span>
           <span class="text-sm text-secondary">${formatMonth(currentYearMonth)}</span>
         </div>
         <div id="current-month-table">

@@ -58,6 +58,54 @@ input:focus, select:focus, textarea:focus {
   border-color: var(--color-primary);
 }
 
+[data-christmas-theme] :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.christmas-snow {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-christmas-theme] .christmas-snow {
+    display: block;
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .christmas-snow::before,
+  .christmas-snow::after {
+    --snow-opacity: 0.55;
+    --snow-drift: 15px;
+    --snow-fall: 10rem;
+    content: '';
+    position: absolute;
+    inset: -10rem -1.5rem 0;
+    background-image:
+      radial-gradient(circle at 29px 43px, var(--text-primary) 1px, transparent 2px),
+      radial-gradient(circle at 88px 63px, var(--text-primary) 1.4px, transparent 2.5px);
+    background-size: 137px 169px, 211px 181px;
+    animation: christmas-flurry 4.8s linear both;
+  }
+
+  .christmas-snow::after {
+    --snow-opacity: 0.3;
+    --snow-drift: -21px;
+    --snow-fall: 6rem;
+    background-position: 58px 25px, 103px 81px;
+    background-size: 153px 137px, 193px 227px;
+  }
+
+  @keyframes christmas-flurry {
+    0% { opacity: 0; }
+    14%, 72% { opacity: var(--snow-opacity); }
+    100% { opacity: 0; transform: translate(var(--snow-drift), var(--snow-fall)); }
+  }
+}
+
 table {
   width: 100%;
   border-collapse: collapse;

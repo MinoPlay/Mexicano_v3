@@ -78,3 +78,23 @@
   --transition-normal: 250ms ease;
 }
 
+:root[data-christmas-theme] {
+  color-scheme: dark;
+  --bg: #0e241e;
+  --bg-card: #18382e;
+  --bg-secondary: var(--bg-card);
+  --bg-input: color-mix(in srgb, var(--bg-card), var(--text-secondary) 15%);
+  --bg-nav: var(--bg-card);
+  --bg-sheet: var(--bg-card);
+  --text-primary: #f5f1e6;
+  --text-secondary: #bcccbf;
+  --text-tertiary: color-mix(in srgb, var(--text-secondary) 80%, var(--bg));
+  --text-inverse: var(--bg);
+  --text-on-primary: var(--bg);
+  --color-primary: #e9c379;
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 75%, var(--text-primary));
+  --color-primary-light: color-mix(in srgb, var(--bg-card), var(--color-primary) 16%);
+  --border: color-mix(in srgb, var(--bg-card), var(--text-secondary) 36%);
+  --border-light: color-mix(in srgb, var(--bg-card), var(--text-secondary) 16%);
+  --christmas-net: #aa3553;
+}

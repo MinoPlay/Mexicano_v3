@@ -494,8 +494,8 @@ export function renderHome(container, params) {
   }
 
   container.innerHTML = `
-    <header class="page-header">
-      <h1 id="home-title" style="cursor:pointer;user-select:none;display:flex;align-items:center;gap:var(--space-xs);" title="Tap to clear cached data">🎾 Mexicano v${APP_VERSION}${currentDeployId() ? ` · preview:${currentDeployId()}` : ''}<button id="app-refresh-btn" type="button" title="Refresh to latest version" style="background:none;border:none;padding:0;color:inherit;font:inherit;cursor:pointer;line-height:1;">↻</button></h1>
+    <header class="page-header home-header">
+      <h1 id="home-title" class="christmas-hat" style="cursor:pointer;user-select:none;display:flex;align-items:center;gap:var(--space-xs);" title="Tap to clear cached data">🎾 Mexicano v${APP_VERSION}${currentDeployId() ? ` · preview:${currentDeployId()}` : ''}<button id="app-refresh-btn" type="button" title="Refresh to latest version" style="background:none;border:none;padding:0;color:inherit;font:inherit;cursor:pointer;line-height:1;">↻</button></h1>
       <div class="flex items-center gap-sm" id="home-header-right"></div>
     </header>
     <div class="page-content">
@@ -513,8 +513,8 @@ export function renderHome(container, params) {
 
         <div class="span-6 stack">
           <div class="panel">
-            <div class="panel-header">
-              <span class="panel-title">Latest Tournament</span>
+            <div class="panel-header home-latest-header">
+              <span class="panel-title christmas-hat">Latest Tournament</span>
               ${latestDate ? `<a class="text-sm" href="#/tournament/${latestDate}">${formatDate(latestDate)} →</a>` : ''}
             </div>
             <div class="panel-body flush">
@@ -541,7 +541,7 @@ export function renderHome(container, params) {
         <div class="span-6 stack">
           <div class="panel">
             <div class="panel-header">
-              <span class="panel-title">Current Month</span>
+              <span class="panel-title christmas-hat">Current Month</span>
               <span class="text-sm text-secondary">${formatMonth(currentYearMonth)}</span>
             </div>
             <div class="panel-body flush" id="current-month-table">

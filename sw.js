@@ -4,7 +4,7 @@ import { networkFirst, shouldHandleRequest } from './js/sw-fetch.js';
 import { addNotification } from './js/services/notification-store.js';
 import { currentDeployId, getCacheName, isDesktopPath, isOwnCache } from './js/deploy-env.js';
 
-export const APP_VERSION = 145;
+export const APP_VERSION = 147;
 
 const DEPLOY_ID = currentDeployId();
 const DESKTOP = isDesktopPath(globalThis.location?.pathname);
