@@ -65,7 +65,7 @@ describe('Supabase onboarding state', () => {
     expect(typeof onboarding.ensurePublicConfig).toBe('function');
     await onboarding.ensurePublicConfig();
 
-    expect(fetch).toHaveBeenCalledWith('./data/supabase-config.json', { cache: 'no-store' });
+    expect(fetch).toHaveBeenCalledWith('http://localhost:3000/data/supabase-config.json', { cache: 'no-store' });
     expect(Store.getSupabaseConfig()).toEqual({
       url: 'https://btyfcijkkwjhtcecrggm.supabase.co',
       anonKey: 'new-anon-key',

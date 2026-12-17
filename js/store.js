@@ -278,7 +278,9 @@ export const Store = {
     this.remove('access_role');
     this.remove('access_expires_at');
     this.remove('current_player_id');
-    Cache.clearSnapshot();
+    this.remove('current_user');
+    Cache.clearProtectedData();
+    notifyUserChanged();
   },
 
   getCurrentPlayerId() {

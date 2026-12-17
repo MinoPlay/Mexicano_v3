@@ -1,12 +1,12 @@
 import { Store } from '../store.js';
 import { Cache } from '../cache.js';
 import { State } from '../state.js';
-import { calculateAllEloRankings, getEloSnapshots, getEloForDate, getEloForMonth } from '../services/elo.js';
+import { calculateAllEloRankings, getEloSnapshots, getEloForDate } from '../services/elo.js';
 import { getLatestCompleteTournamentDate, getActiveTournament, confirmAttendanceAndPush } from '../services/tournament.js';
 import { getMembers } from '../services/members.js';
 import { calculatePlayerStatistics } from '../services/statistics.js';
 import { APP_VERSION, refreshApp } from '../version.js';
-import { currentDeployId } from '../deploy-env.js';
+import { currentDeployId, pairedUiHome } from '../deploy-env.js';
 import { renderNotificationBell } from '../components/notification-bell.js';
 import { showErrorDialog } from '../components/error-dialog.js';
 
@@ -66,10 +66,6 @@ function overviewToStats(overview, prevOverview = []) {
     const eloChange = elo != null && prevElo != null
       ? Math.round((elo - prevElo) * 100) / 100
       : null;
-    const monthStartElo = p.previousElo ?? prevElo;
-    const monthlyEloChange = elo != null && monthStartElo != null
-      ? Math.round((elo - monthStartElo) * 100) / 100
-      : null;
     return {
       name: p.name,
       wins: p.wins,
@@ -79,7 +75,6 @@ function overviewToStats(overview, prevOverview = []) {
       winRate: totalMatches > 0 ? Math.round((p.wins / totalMatches) * 100 * 100) / 100 : 0,
       elo,
       eloChange,
-      monthlyEloChange,
     };
   });
 }
@@ -169,16 +164,6 @@ export function renderHome(container, params) {
           if (p) {
             stat.elo = p.elo;
             stat.eloChange = Math.round(((p.elo ?? 1000) - (p.previousElo ?? 1000)) * 100) / 100;
-          }
-        }
-      }
-      if (!Store.getSupabaseConfig() || Store.isMatchesFullyLoaded()) {
-        const { snapshots } = getEloSnapshots(Store.isMatchesFullyLoaded() ? Store.getMatches() : allMatches);
-        const monthElo = getEloForMonth(snapshots, currentYearMonth);
-        for (const stat of stats) {
-          if (monthElo[stat.name]) {
-            stat.monthlyEloChange = monthElo[stat.name].eloChange;
-            stat.monthlyElo = monthElo[stat.name].elo;
           }
         }
       }
@@ -296,11 +281,9 @@ export function renderHome(container, params) {
       // Name
       const tdName = document.createElement('td');
       tdName.className = 'name-cell';
-      const nameLink = document.createElement('a');
-      nameLink.href = `#/players?p=${encodeURIComponent(stat.name)}`;
-      nameLink.style.color = 'var(--text-primary)';
-      nameLink.textContent = stat.name;
-      tdName.appendChild(nameLink);
+      tdName.style.cursor = 'default';
+      tdName.style.color = 'var(--text-primary)';
+      tdName.textContent = stat.name;
       tr.appendChild(tdName);
 
       // W/T
@@ -441,11 +424,9 @@ export function renderHome(container, params) {
 
       const tdName = document.createElement('td');
       tdName.className = 'name-cell';
-      const nameLink = document.createElement('a');
-      nameLink.href = `#/players?p=${encodeURIComponent(stat.name)}`;
-      nameLink.style.color = 'var(--text-primary)';
-      nameLink.textContent = stat.name;
-      tdName.appendChild(nameLink);
+      tdName.style.cursor = 'default';
+      tdName.style.color = 'var(--text-primary)';
+      tdName.textContent = stat.name;
       tr.appendChild(tdName);
 
       const tdWl = document.createElement('td');
@@ -496,112 +477,49 @@ export function renderHome(container, params) {
   container.innerHTML = `
     <header class="page-header">
       <h1 id="home-title" style="cursor:pointer;user-select:none;display:flex;align-items:center;gap:var(--space-xs);" title="Tap to clear cached data">🎾 Mexicano v${APP_VERSION}${currentDeployId() ? ` · preview:${currentDeployId()}` : ''}<button id="app-refresh-btn" type="button" title="Refresh to latest version" style="background:none;border:none;padding:0;color:inherit;font:inherit;cursor:pointer;line-height:1;">↻</button></h1>
-      <div class="flex items-center gap-sm" id="home-header-right"></div>
+      <div class="flex items-center gap-sm" id="home-header-right"><a class="text-sm" id="open-desktop-ui">Desktop UI</a></div>
     </header>
-    <div class="page-content">
-      <div class="dash-grid">
-        <div class="span-12 kpi-row" id="home-kpis"></div>
-        ${activeTournament ? `<a href="#/tournament/${activeTournament.tournamentDate}" class="panel span-12" style="text-decoration:none;color:inherit;border-left:3px solid var(--color-success);">
-            <div class="panel-header">
-              <span class="panel-title">Active Tournament</span>
+    <div class="page-content" style="padding-left:0;padding-right:0;">
+      ${activeTournament ? `<a href="#/tournament/${activeTournament.tournamentDate}" class="card" style="display:block;margin:0 0 var(--space-md);border-radius:0;border-left:3px solid var(--color-success);border-right:none;text-decoration:none;color:inherit;background:none;border-top:none;border-bottom:none;">
+            <div class="card-header">
+              <span class="card-title">Active Tournament</span>
               <span class="badge badge-success">Live</span>
             </div>
-            <div class="panel-body text-sm text-secondary">
+            <div class="text-sm text-secondary">
               ${formatDate(activeTournament.tournamentDate)} · ${activeTournament.players?.length || 0} players
             </div>
           </a>` : ''}
 
-        <div class="span-6 stack">
-          <div class="panel">
-            <div class="panel-header">
-              <span class="panel-title">Latest Tournament</span>
-              ${latestDate ? `<a class="text-sm" href="#/tournament/${latestDate}">${formatDate(latestDate)} →</a>` : ''}
-            </div>
-            <div class="panel-body flush">
-            ${latestTournamentStats.length === 0 ? `
-              <div id="latest-no-data" class="text-sm text-secondary text-center" style="padding:var(--space-md);">
-                No tournament data available
-              </div>
-            ` : `
-              <div class="latest-tournament-table" id="latest-tournament-table">
-                <!-- Table rendered by renderTable() -->
-              </div>
-            `}
-            </div>
-          </div>
-          <div class="panel">
-            <div class="panel-header">
-              <span class="panel-title">ELO movers — latest tournament</span>
-              <a class="text-sm" href="#/elo-charts">ELO charts →</a>
-            </div>
-            <div class="panel-body" id="home-movers"></div>
-          </div>
+      <div class="card" style="margin:0 0 var(--space-md);border-radius:0;padding:0;overflow:hidden;border-left:none;border-right:none;background:none;border-top:none;border-bottom:none;">
+        <div class="card-header" style="padding:var(--space-md);">
+          <span class="card-title">Latest Tournament</span>
+          ${latestDate ? `<span class="text-sm text-secondary">${formatDate(latestDate)}</span>` : ''}
         </div>
+        ${latestTournamentStats.length === 0 ? `
+          <div id="latest-no-data" class="text-sm text-secondary text-center" style="padding:var(--space-md);">
+            No tournament data available
+          </div>
+        ` : `
+          <div class="latest-tournament-table" id="latest-tournament-table">
+            <!-- Table rendered by renderTable() -->
+          </div>
+        `}
+      </div>
 
-        <div class="span-6 stack">
-          <div class="panel">
-            <div class="panel-header">
-              <span class="panel-title">Current Month</span>
-              <span class="text-sm text-secondary">${formatMonth(currentYearMonth)}</span>
-            </div>
-            <div class="panel-body flush" id="current-month-table">
-              ${currentMonthStats.length === 0 ? `<p id="current-month-no-data" class="text-sm text-secondary text-center" style="padding:var(--space-md);">No data for this month</p>` : ''}
-            </div>
-          </div>
-          <div class="panel">
-            <div class="panel-header">
-              <span class="panel-title">ELO movers — current month</span>
-              <a class="text-sm" href="#/elo-charts">ELO charts →</a>
-            </div>
-            <div class="panel-body" id="home-month-movers"></div>
-          </div>
+      <div class="card" style="margin:0 0 var(--space-md);border-radius:0;padding:0;overflow:hidden;border-left:none;border-right:none;background:none;border-top:none;border-bottom:none;">
+        <div class="card-header" style="padding:var(--space-md);">
+          <span class="card-title">Current Month</span>
+          <span class="text-sm text-secondary">${formatMonth(currentYearMonth)}</span>
+        </div>
+        <div id="current-month-table">
+          ${currentMonthStats.length === 0 ? `<p id="current-month-no-data" class="text-sm text-secondary text-center" style="padding:var(--space-md);">No data for this month</p>` : ''}
         </div>
       </div>
+
     </div>
   `;
 
-  const kpisEl = container.querySelector('#home-kpis');
-
-  function renderMovers(selector, stats, deltaKey) {
-    const el = container.querySelector(selector);
-    if (!el) return;
-    const rows = stats
-      .filter(s => s[deltaKey] != null)
-      .map(s => ({ name: s.name, delta: s[deltaKey], elo: s.monthlyElo ?? s.elo }))
-      .sort((a, b) => b.delta - a.delta);
-    if (!rows.length) { el.innerHTML = '<p class="text-sm text-secondary">No ELO data</p>'; return; }
-    const max = Math.max(...rows.map(r => Math.abs(r.delta)), 1);
-    el.innerHTML = rows.map(r => `
-      <div class="flex items-center gap-sm text-sm" style="margin-bottom:4px">
-        <span style="width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.name}</span>
-        <span style="flex:1;display:flex;${r.delta >= 0 ? '' : 'justify-content:flex-end;'}">
-          <span style="height:10px;border-radius:3px;width:${(Math.abs(r.delta) / max) * 100}%;background:${r.delta >= 0 ? 'var(--color-success)' : 'var(--color-danger)'};opacity:.75"></span>
-        </span>
-        <span class="num ${r.delta > 0 ? 'pos' : r.delta < 0 ? 'neg' : 'muted'}" style="width:56px;text-align:right">${r.delta > 0 ? '+' : ''}${(Math.round(r.delta * 10) / 10).toFixed(1)}</span>
-        <span class="num muted" style="width:44px;text-align:right">${r.elo != null ? Math.round(r.elo) : ''}</span>
-      </div>`).join('');
-  }
-
-  function renderKpis() {
-    const el = container.querySelector('#home-kpis');
-    if (!el) return;
-    const top = [...latestTournamentStats].sort((a, b) => b.points - a.points)[0];
-    const monthTop = [...currentMonthStats].sort((a, b) => (b.average ?? 0) - (a.average ?? 0))[0];
-    const monthDates = Store.getTournamentsIndex().filter(e => e.date?.startsWith(currentYearMonth)).length;
-    const k = (label, value, sub = '') => `<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ''}</div>`;
-    el.innerHTML = [
-      k('Latest winner', top ? top.name : '—', top ? `${top.points} pts · ${top.wins}/${top.wins + top.losses} wins` : ''),
-      k('Players last time', latestTournamentStats.length || '—', latestDate ? formatDate(latestDate) : ''),
-      k('Month leader (avg)', monthTop ? monthTop.name : '—', monthTop ? `${monthTop.average.toFixed(1)} avg` : ''),
-      k('Tournaments this month', monthDates, formatMonth(currentYearMonth)),
-      k('Active players this month', currentMonthStats.length || '—'),
-    ].join('');
-  }
-
   // Render table after DOM is ready
-  renderKpis();
-  renderMovers('#home-movers', latestTournamentStats, 'eloChange');
-  renderMovers('#home-month-movers', currentMonthStats, 'monthlyEloChange');
   if (latestTournamentStats.length > 0) {
     renderTable();
   } else if (latestDate && Store.getSupabaseConfig()) {
@@ -621,8 +539,6 @@ export function renderHome(container, params) {
           noDataEl.removeAttribute('style');
           noDataEl.textContent = '';
           renderTable();
-          renderKpis();
-          renderMovers('#home-movers', latestTournamentStats, 'eloChange');
         } else {
           noDataEl.textContent = 'No tournament data available';
         }
@@ -654,15 +570,12 @@ export function renderHome(container, params) {
       ))
     ).then(() => {
       const tableEl = container.querySelector('#current-month-table');
-      // A newer render replaced this one: its closure stats are stale.
-      if (!tableEl || !container.contains(kpisEl)) return;
+      if (!tableEl) return;
       const freshStats = resolveCurrentMonthStats();
       if (freshStats.length > 0) {
         currentMonthStats = freshStats;
         tableEl.innerHTML = '';
         renderCurrentMonthTable();
-        renderKpis();
-        renderMovers('#home-month-movers', currentMonthStats, 'monthlyEloChange');
       } else {
         const nd = container.querySelector('#current-month-no-data');
         if (nd) nd.textContent = 'No data for this month';
@@ -694,6 +607,7 @@ export function renderHome(container, params) {
   }
 
   // Title = force-clear cached tournament data
+  container.querySelector('#open-desktop-ui').href = pairedUiHome(location.pathname);
   const titleEl = container.querySelector('#home-title');
   if (titleEl) {
     titleEl.addEventListener('click', () => {

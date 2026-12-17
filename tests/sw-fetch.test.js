@@ -10,8 +10,8 @@ import { networkFirst, shouldHandleRequest } from '../js/sw-fetch.js';
 
 function makeCaches({ matchResults = [] } = {}) {
   const put = vi.fn();
-  const open = vi.fn(async () => ({ put }));
   const match = vi.fn();
+  const open = vi.fn(async () => ({ put, match }));
   matchResults.forEach(r => match.mockResolvedValueOnce(r));
   return { open, put, match };
 }
@@ -58,13 +58,24 @@ describe('networkFirst', () => {
     const fetchFn = vi.fn(async () => { throw new Error('offline'); });
     const caches = makeCaches({ matchResults: [null, shell] });
 
-    const out = await networkFirst('REQ', {
+    const request = { mode: 'navigate' };
+    const out = await networkFirst(request, {
       fetch: fetchFn, caches, cacheName: 'mexicano-v51', offlineFallback: './index.html',
     });
 
-    expect(caches.match).toHaveBeenNthCalledWith(1, 'REQ');
+    expect(caches.match).toHaveBeenNthCalledWith(1, request);
     expect(caches.match).toHaveBeenNthCalledWith(2, './index.html');
     expect(out).toBe(shell);
+  });
+
+  it('uses the selected cache only and never returns HTML for a missing module', async () => {
+    const fetchFn = vi.fn(async () => { throw new Error('offline'); });
+    const own = { match: vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce('desktop shell') };
+    const caches = { open: vi.fn(async () => own), match: vi.fn(async () => 'other UI') };
+    const options = { fetch: fetchFn, caches, cacheName: 'mexicano-ui:desktop-v145' };
+    await expect(networkFirst({ url: 'https://o/desktop/', mode: 'navigate' }, options)).resolves.toBe('desktop shell');
+    await expect(networkFirst({ url: 'https://o/desktop/js/missing.js', mode: 'cors' }, options)).rejects.toThrow('offline');
+    expect(caches.match).not.toHaveBeenCalled();
   });
 });
 

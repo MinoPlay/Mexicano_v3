@@ -9,10 +9,12 @@ description: >
 # Players tab
 
 ## Purpose
+
+This reference describes the desktop variant. The current UI at the site root keeps its existing renderer and navigation.
 The Players area has two routes:
 
-- `#/players` — player hub master-detail view rendered by `renderPlayers` in `js/pages/players.js`.
-- `#/players/compare` — player comparison view rendered by `renderPlayerCompare` in `js/pages/player-compare.js`.
+- `#/players` — player hub master-detail view rendered by `renderPlayers` in `js/desktop/pages/players.js`.
+- `#/players/compare` — player comparison view rendered by `renderPlayerCompare` in `js/desktop/pages/player-compare.js`.
 
 Both routes are desktop-focused and require full match history. The Supabase route scope maps `/players` and `/players/compare` to `loadSnapshot` through `routeScope(hash)`.
 
@@ -58,16 +60,16 @@ Compare:
 - Pairwise head-to-head rows use `buildHeadToHead(a, b, matches)` and show against and together records.
 
 ## Key Files & Symbols
-- `js/pages/players.js` — exports `renderPlayers`, `PLAYER_COLUMNS`, `formatShortDate`, and `formStripHtml`; local helpers `setUrlParam`, `kpi`, `pick`, and `renderDetail`.
-- `js/pages/player-compare.js` — exports `renderPlayerCompare`, `parseCompareNames`, and `alignEloSeries`; local `KPI_ROWS`.
+- `js/desktop/pages/players.js` — exports `renderPlayers`, `PLAYER_COLUMNS`, `formatShortDate`, and `formStripHtml`; local helpers `setUrlParam`, `kpi`, `pick`, and `renderDetail`.
+- `js/desktop/pages/player-compare.js` — exports `renderPlayerCompare`, `parseCompareNames`, and `alignEloSeries`; local `KPI_ROWS`.
 - `js/services/player-insights.js` — `buildPlayerRows`, `buildPlayerDetail`, `buildHeadToHead`, `buildPairMatrix`, `eloMovers`, and `buildTournamentRows`.
-- `js/components/data-grid.js` — `createDataGrid`, `sortRows`, `filterRows`, and `nextSortState`.
-- `js/components/chart.js` — `createLineChart`, `sparklineSvg`, and `paletteColor`.
+- `js/desktop/components/data-grid.js` — `createDataGrid`, `sortRows`, `filterRows`, and `nextSortState`.
+- `js/desktop/components/chart.js` — `createLineChart`, `sparklineSvg`, and `paletteColor`.
 - `js/services/supabase.js` — `routeScope(hash)` maps `/players` and `/players/compare` to `{ key: 'full', load: loadSnapshot }`.
 - `js/store.js` — `Store.getMatches`, `Store.getMembers`, `Store.getCurrentUser`, and `Store.getSupabaseConfig`.
-- `js/app.js` — registers `/players` and `/players/compare`, and names them Players/Compare.
-- `js/components/nav.js` — desktop side nav includes `/players`.
-- `css/desktop.css` — responsive `split-view`, `split-master`, `split-detail`, internally scrolling
+- `js/desktop/ui.js` — registers `/players` and `/players/compare`, and names them Players/Compare.
+- `js/desktop/components/nav.js` — desktop side nav includes `/players`.
+- `desktop/css/desktop.css` — responsive `split-view`, `split-master`, `split-detail`, internally scrolling
   `data-grid`, wrapping toolbars, `line-chart`, `player-hero`, `player-picks`, `two-col`, and compare
   grid layout.
 
@@ -114,4 +116,4 @@ Players has no sub-tabs. Sections are:
 - `.github/features/desktop-ui.md` — Players hub, compare route, shared data grid, chart helpers, and desktop full-history route scope.
 
 ## Update Protocol
-Update this skill whenever `js/pages/players.js`, `js/pages/player-compare.js`, `js/services/player-insights.js`, shared data-grid/chart behavior, route scope, player data shape, or desktop layout changes, or when the linked feature MD changes.
+Update this skill whenever `js/desktop/pages/players.js`, `js/desktop/pages/player-compare.js`, `js/services/player-insights.js`, shared data-grid/chart behavior, route scope, player data shape, or desktop layout changes, or when the linked feature MD changes.

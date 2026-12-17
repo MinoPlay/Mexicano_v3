@@ -31,7 +31,7 @@ vi.mock('../../js/components/toast.js', () => ({
   showConfirmDialog: vi.fn(),
 }));
 
-vi.mock('../../js/pages/statistics.js', () => ({
+vi.mock('../../js/desktop/pages/statistics.js', () => ({
   renderDayStatsInto: vi.fn().mockResolvedValue(undefined),
   showPlayerProfile: vi.fn(),
 }));
@@ -51,7 +51,7 @@ function makeLocalStorage() {
 const localStorageStub = makeLocalStorage();
 vi.stubGlobal('localStorage', localStorageStub);
 
-import { renderTournament } from '../../js/pages/tournament.js';
+import { renderTournament } from '../../js/desktop/pages/tournament.js';
 import { Store } from '../../js/store.js';
 import { State } from '../../js/state.js';
 import { Cache } from '../../js/cache.js';

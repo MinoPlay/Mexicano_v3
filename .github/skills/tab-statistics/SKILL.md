@@ -9,9 +9,11 @@ description: >
 # Statistics tab
 
 ## Purpose
+
+This reference describes the desktop variant. The current UI at the site root keeps its existing renderer and navigation.
 The Statistics tab is the `/statistics` route for player performance, attendance, and pair analysis. It is now a desktop dashboard grid, not a Statistics/Attendance tabbed page.
 
-`renderStatistics(container, params = {})` in `js/pages/statistics.js` renders three panels: Player statistics (`span-7`), Attendance (`span-5`), and Pair matrix (`span-12`). Clicking a player name in the statistics table navigates to `#/players?p=<name>`; the old profile modal is no longer used from the table.
+`renderStatistics(container, params = {})` in `js/desktop/pages/statistics.js` renders three panels: Player statistics (`span-7`), Attendance (`span-5`), and Pair matrix (`span-12`). Clicking a player name in the statistics table navigates to `#/players?p=<name>`; the old profile modal is no longer used from the table.
 
 ## Rules / Logic
 The page builds one `dash-grid` under `.page-content`.
@@ -36,24 +38,24 @@ Attendance panel:
 
 Pair matrix panel:
 
-- `renderPairHeatmap(heatPanel)` from `js/components/pair-heatmap.js` renders partner/opponent win-rate heatmaps.
+- `renderPairHeatmap(heatPanel)` from `js/desktop/components/pair-heatmap.js` renders partner/opponent win-rate heatmaps.
 - The heatmap picks the most active players with `pickActivePlayers(buildPlayerRows(matches), size)`.
 - It needs full match history. If Supabase is configured and `Store.isMatchesFullyLoaded()` is false, it shows a "Load full history" button that calls `pullForRoute('#/__full__')`.
 - Heatmap player names link to `#/players?p=<name>`.
 
-`showPlayerProfile(playerName)` still exists in `js/pages/statistics.js` for older/local callers, but the current Statistics table passes `openPlayerInHub`, not the modal.
+`showPlayerProfile(playerName)` still exists in `js/desktop/pages/statistics.js` for older/local callers, but the current Statistics table passes `openPlayerInHub`, not the modal.
 
 ## Key Files & Symbols
-- `js/pages/statistics.js` — exports `renderStatistics`, `renderSortableTable`, `sortStatisticsRows`, `getNextStatisticsSortState`, `showPlayerProfile`, `attachEloFromSummary`, `attachEloFromSnapshots`, `attachEloFromPlayerHistoryFiles`, `attachEloFromEmbeddedMatchData`, and `renderDayStatsInto`; local `STAT_COLUMNS`, `overviewToStats`, `renderAttendanceSection`, and `openPlayerInHub`.
-- `js/components/pair-heatmap.js` — `renderPairHeatmap` and `pickActivePlayers`.
-- `js/components/chart.js` — `drawBarChart` and `heatColor` support Attendance and heatmaps.
+- `js/desktop/pages/statistics.js` — exports `renderStatistics`, `renderSortableTable`, `sortStatisticsRows`, `getNextStatisticsSortState`, `showPlayerProfile`, `attachEloFromSummary`, `attachEloFromSnapshots`, `attachEloFromPlayerHistoryFiles`, `attachEloFromEmbeddedMatchData`, and `renderDayStatsInto`; local `STAT_COLUMNS`, `overviewToStats`, `renderAttendanceSection`, and `openPlayerInHub`.
+- `js/desktop/components/pair-heatmap.js` — `renderPairHeatmap` and `pickActivePlayers`.
+- `js/desktop/components/chart.js` — `drawBarChart` and `heatColor` support Attendance and heatmaps.
 - `js/services/player-insights.js` — `buildPlayerRows` and `buildPairMatrix` support the heatmap.
 - `js/services/statistics.js` — `calculatePlayerStatistics`, `getMonthsForAttendanceFilter`, `computeAttendance`, `getPlayerAttendanceDates`, `formatRecentResults`, and `buildPlayerProfile` (profile dialog data computed from Supabase matches).
 - `js/services/elo.js` — ELO fallback helpers.
 - `js/services/backend.js` — `pullMonthlyOverview`, `pullMonthlyOverviewRaw`, `ensureDayMatchesLoaded`, `readPlayerSummary`, and full-history `pullForRoute`.
 - `js/store.js` — matches, players summary, monthly overviews, tournament dates, manual attendance, full-match state, and Supabase config.
-- `js/app.js` — registers `/statistics`.
-- `css/desktop.css` — `dash-grid`, `span-7`, `span-5`, `span-12`, `panel`, and heatmap layout.
+- `js/desktop/ui.js` — registers `/statistics`.
+- `desktop/css/desktop.css` — `dash-grid`, `span-7`, `span-5`, `span-12`, `panel`, and heatmap layout.
 
 ## Data
 The Statistics page uses:
@@ -81,4 +83,4 @@ There are no top-level sub-tabs. Sections are:
 - `.github/features/desktop-ui.md` — dashboard grid and pair-matrix desktop layout.
 
 ## Update Protocol
-Update this skill whenever `js/pages/statistics.js` panels, filters, stat columns, attendance, pair heatmap integration, player navigation, data shape, or routing changes, or when the linked feature MDs change.
+Update this skill whenever `js/desktop/pages/statistics.js` panels, filters, stat columns, attendance, pair heatmap integration, player navigation, data shape, or routing changes, or when the linked feature MDs change.

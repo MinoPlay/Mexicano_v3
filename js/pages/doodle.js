@@ -37,14 +37,14 @@ class DoodleEditSession {
   }
 
   isDirty() {
-    return Object.keys(this.currentEdits).some(player => this.hasChanges(player));
-  }
-
-  hasChanges(playerName) {
-    const editedSet = this.getEffectiveSelection(playerName);
-    const originalSet = this.originalState[playerName] || new Set();
-    return editedSet.size !== originalSet.size
-      || [...editedSet].some(date => !originalSet.has(date));
+    for (const [player, editedSet] of Object.entries(this.currentEdits)) {
+      const originalSet = this.originalState[player] || new Set();
+      if (editedSet.size !== originalSet.size) return true;
+      for (const date of editedSet) {
+        if (!originalSet.has(date)) return true;
+      }
+    }
+    return false;
   }
 
   addChange(playerName, dateStr) {
@@ -85,7 +85,6 @@ class DoodleEditSession {
       // Apply accumulated edits to the in-memory store (all in one batch)
       const pendingAlerts = [];
       for (const [playerName, editedSet] of Object.entries(this.currentEdits)) {
-        if (!this.hasChanges(playerName)) continue;
         const selectedDates = [...editedSet].sort();
         const change = saveDoodle(playerName, year, month, selectedDates);
         if (change) pendingAlerts.push(change);
@@ -125,8 +124,6 @@ class DoodleEditSession {
   }
 
   revert() {
-    this.currentEdits = {};
-    this.originalState = {};
     this._captureCurrentState();
     this._notifyChange();
     showToast('Changes cancelled');
@@ -210,36 +207,19 @@ export function renderDoodle(container, params = {}) {
     return;
   }
 
-  // Desktop layout: [my calendar + changelog] | [overall matrix + player overview]
-  content.classList.add('dash-grid', 'doodle-desktop');
-  const leftCol = document.createElement('div');
-  leftCol.className = 'span-4 stack';
-  const rightCol = document.createElement('div');
-  rightCol.className = 'span-8 stack';
-  content.appendChild(leftCol);
-  content.appendChild(rightCol);
-  const myPanel = document.createElement('section');
-  myPanel.className = 'panel';
-  myPanel.innerHTML = '<div class="panel-header"><span class="panel-title">My availability</span></div>';
-  const myBody = document.createElement('div');
-  myBody.className = 'panel-body';
-  myPanel.appendChild(myBody);
-  leftCol.appendChild(myPanel);
-
   // Month nav
   const nav = document.createElement('div');
   nav.className = 'flex items-center justify-between mb-md';
-  myBody.appendChild(nav);
+  content.appendChild(nav);
 
   // User calendar container
   const calContainer = document.createElement('div');
   calContainer.className = 'mt-sm';
-  myBody.appendChild(calContainer);
+  content.appendChild(calContainer);
 
   // Overall collapsible
   const overallDetails = document.createElement('details');
-  overallDetails.className = 'doodle-overall panel';
-  overallDetails.open = true;
+  overallDetails.className = 'doodle-overall mt-lg';
   const overallSummary = document.createElement('summary');
   overallSummary.className = 'doodle-overall-summary';
   overallSummary.textContent = 'Overall availability';
@@ -247,12 +227,11 @@ export function renderDoodle(container, params = {}) {
   const matrixContainer = document.createElement('div');
   matrixContainer.className = 'mt-sm';
   overallDetails.appendChild(matrixContainer);
-  rightCol.appendChild(overallDetails);
+  content.appendChild(overallDetails);
 
   // Player Overview collapsible
   const playerOverviewDetails = document.createElement('details');
-  playerOverviewDetails.className = 'doodle-overall panel';
-  playerOverviewDetails.open = true;
+  playerOverviewDetails.className = 'doodle-overall mt-lg';
   const playerOverviewSummary = document.createElement('summary');
   playerOverviewSummary.className = 'doodle-overall-summary';
   playerOverviewSummary.textContent = 'Player Overview';
@@ -260,12 +239,12 @@ export function renderDoodle(container, params = {}) {
   const playerOverviewContainer = document.createElement('div');
   playerOverviewContainer.className = 'mt-sm';
   playerOverviewDetails.appendChild(playerOverviewContainer);
-  rightCol.appendChild(playerOverviewDetails);
+  content.appendChild(playerOverviewDetails);
 
   // Fixed top save bar (non-blocking, appears when dirty)
   const saveBar = document.createElement('div');
   saveBar.id = 'doodle-save-bar';
-  saveBar.style.cssText = 'display:none;position:fixed;bottom:24px;left:calc(50% + var(--sidebar-width) / 2);transform:translateX(-50%);z-index:1000;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-sm) var(--space-md);align-items:center;justify-content:center;gap:var(--space-md);box-shadow:var(--shadow-lg);white-space:nowrap;';
+  saveBar.style.cssText = 'display:none;position:fixed;bottom:calc(var(--nav-height) + 10px);left:50%;transform:translateX(-50%);z-index:1000;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-sm) var(--space-md);align-items:center;justify-content:center;gap:var(--space-md);box-shadow:var(--shadow-lg);white-space:nowrap;';
   saveBar.innerHTML = `
     <button class="btn btn-danger" id="doodle-cancel-btn">Cancel</button>
     <button class="btn btn-success" id="doodle-save-btn">Save</button>
@@ -274,8 +253,8 @@ export function renderDoodle(container, params = {}) {
 
   // Changelog container
   const changelogSection = document.createElement('div');
-  changelogSection.className = 'panel panel-body';
-  leftCol.appendChild(changelogSection);
+  changelogSection.className = 'mt-lg';
+  content.appendChild(changelogSection);
 
   function renderNav() {
     nav.innerHTML = `
@@ -390,7 +369,6 @@ export function renderDoodle(container, params = {}) {
   function renderMatrix() {
     matrixContainer.innerHTML = '';
 
-    const isAdmin = Store.isAdministrator();
     const todayStr = new Date().toISOString().slice(0, 10);
     const doodleData = getDoodle(currentYear, currentMonth);
     const allDates = getAllDatesInMonth(currentYear, currentMonth);
@@ -404,7 +382,6 @@ export function renderDoodle(container, params = {}) {
     // Collect players
     const allPlayerSet = new Set();
     if (currentUser) allPlayerSet.add(currentUser);
-    if (isAdmin) Store.getMembers().forEach(name => allPlayerSet.add(name));
     if (doodleData) {
       doodleData.forEach(entry => { if (entry.name) allPlayerSet.add(entry.name); });
     }
@@ -422,9 +399,9 @@ export function renderDoodle(container, params = {}) {
         }
       });
     } else if (editSession && doodleData) {
-      // Keep remote selections fresh for players without local edits.
+      // Merge Store data for non-current users
       doodleData.forEach(entry => {
-        if (!editSession.hasChanges(entry.name) && entry.selected) {
+        if (entry.name !== currentUser && entry.selected) {
           selections[entry.name] = new Set();
           Object.keys(entry.selected).forEach(d => {
             if (entry.selected[d]) selections[entry.name].add(d);
@@ -434,7 +411,7 @@ export function renderDoodle(container, params = {}) {
     }
 
     const players = allPlayers
-      .filter(p => isAdmin || p === currentUser || visibleDates.some(d => selections[p].has(d)))
+      .filter(p => p === currentUser || visibleDates.some(d => selections[p].has(d)))
       .sort((a, b) => a.localeCompare(b));
 
     const totals = {};
@@ -483,17 +460,17 @@ export function renderDoodle(container, params = {}) {
       visibleDates.forEach(dateStr => {
         const td = document.createElement('td');
         const isSelected = selections[player].has(dateStr);
-        const canEdit = isAdmin || player === currentUser;
+        const isOwn = player === currentUser;
         const isPast = dateStr < todayStr;
 
         const cell = document.createElement('div');
         cell.className = 'doodle-cell'
           + (isSelected ? ' selected' : '')
-          + ((!canEdit || isPast) ? ' readonly' : '')
+          + ((!isOwn || isPast) ? ' readonly' : '')
           + (isPast ? ' past' : '');
         cell.textContent = isSelected ? '✓' : '';
 
-        if (canEdit && !isPast) {
+        if (isOwn && !isPast) {
           cell.addEventListener('click', async () => {
             if (!editSession) {
               editSession = new DoodleEditSession(`${currentYear}-${String(currentMonth).padStart(2, '0')}`, currentUser);
@@ -507,9 +484,9 @@ export function renderDoodle(container, params = {}) {
         }
 
         // Apply pending styling if in edit session
-        if (editSession && canEdit) {
+        if (editSession && player === currentUser) {
           const isEditedSelected = editSession.getEffectiveSelection(player).has(dateStr);
-          const wasOriginallySelected = editSession.originalState[player]?.has(dateStr) ?? false;
+          const wasOriginallySelected = editSession.originalState[player]?.has(dateStr);
           if (isEditedSelected !== wasOriginallySelected) {
             cell.classList.add('doodle-pending');
           }

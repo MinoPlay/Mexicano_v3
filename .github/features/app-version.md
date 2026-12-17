@@ -8,7 +8,8 @@ App carry simple integer version. No more guid/datetime cache name.
 - `sw.js` is a **module service worker** (`register('./sw.js', { type: 'module' })`) that
   declares `APP_VERSION` and derives `CACHE_NAME = getCacheName(APP_VERSION, DEPLOY_ID)`
   (`js/deploy-env.js`) = `mexicano-v<N>` on main, `mexicano-<slug>-v<N>` on a branch preview
-  (see `preview-deployments.md`). SW `activate` and `refreshApp()` delete only own-deploy caches.
+  (see `preview-deployments.md`). Desktop uses `mexicano-ui:desktop-v<N>` on main and `mexicano-ui:desktop:<slug>-v<N>` in previews.
+  SW `activate` and `refreshApp()` delete only the current UI's cache family.
 - **Fetch strategy = network-first with HTTP-cache bypass**: every request tries the
   network using `fetch(req, { cache: 'reload' })` (implemented in `js/sw-fetch.js`
   `networkFirst`, imported by `sw.js`), so opening the app pulls the latest files and

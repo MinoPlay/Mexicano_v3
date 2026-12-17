@@ -9,7 +9,9 @@ description: >
 # Attendance tab
 
 ## Purpose
-The Attendance tab is the route `#/attendance` registered in `js/app.js` and rendered by `renderAttendance` from `js/pages/attendance.js`. It shows attendance derived from participation rows and manual no-tournament attendance.
+
+This reference describes the desktop variant. The current UI at the site root keeps its existing renderer and navigation.
+The Attendance tab is the route `#/attendance` registered in `js/desktop/ui.js` and rendered by `renderAttendance` from `js/desktop/pages/attendance.js`. It shows attendance derived from participation rows and manual no-tournament attendance.
 
 The desktop page no longer uses Calendar/Statistics sub-tabs. It renders Calendar and Statistics side by side and adds a Year overview heatmap below them.
 
@@ -51,14 +53,14 @@ Year overview:
 Manual attendance remains created outside this page through `showManualAttendanceDialog()` in Settings.
 
 ## Key Files & Symbols
-- `js/pages/attendance.js` — exports `renderAttendance`; local helpers `getInitialMonth`, `daysInMonth`, `firstWeekday`, `renderCalendar`, `showDayPlayers`, `renderStatsTable`, `renderNav`, `renderBody`, `renderYear`, and `renderContent`.
+- `js/desktop/pages/attendance.js` — exports `renderAttendance`; local helpers `getInitialMonth`, `daysInMonth`, `firstWeekday`, `renderCalendar`, `showDayPlayers`, `renderStatsTable`, `renderNav`, `renderBody`, `renderYear`, and `renderContent`.
 - `js/services/attendance.js` — `getParticipationRows`, `buildMonthParticipation`, `upsertManualEntry`, `getMonthlyAttendance`, `getAttendanceStatistics`, and `buildYearMatrix`.
-- `js/components/chart.js` — `heatColor` for the Year overview heatmap.
+- `js/desktop/components/chart.js` — `heatColor` for the Year overview heatmap.
 - `js/components/manual-attendance-dialog.js` — `showManualAttendanceDialog` writes manual attendance from Settings.
 - `js/services/backend.js` — `ensureParticipationLoaded`, manual-attendance hydration and persistence helpers.
 - `js/store.js` — participation rows, matches fallback, manual attendance, Supabase config, and participation completeness.
-- `js/app.js` — registers `/attendance`.
-- `css/desktop.css` — `dash-grid`, `span-6`, `span-12`, `panel`, and heatmap styles.
+- `js/desktop/ui.js` — registers `/attendance`.
+- `desktop/css/desktop.css` — `dash-grid`, `span-6`, `span-12`, `panel`, and heatmap styles.
 
 ## Data
 Attendance uses participation rows shaped as:
@@ -92,4 +94,4 @@ There are no sub-tabs. Sections are:
 - `.github/features/desktop-ui.md` — side-by-side Attendance layout and Year overview heatmap.
 
 ## Update Protocol
-Update this skill whenever `js/pages/attendance.js` calendar/stats/year logic, data shape, routing, or manual-attendance behavior changes, or when the linked feature MDs change.
+Update this skill whenever `js/desktop/pages/attendance.js` calendar/stats/year logic, data shape, routing, or manual-attendance behavior changes, or when the linked feature MDs change.

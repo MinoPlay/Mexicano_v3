@@ -53,11 +53,20 @@ describe('offline Cache snapshot', () => {
     expect(localStorage.getItem(OFFLINE_SNAPSHOT_KEY)).toBeNull();
   });
 
-  it('drops the snapshot when the Supabase session is cleared (sign-out / revoked access)', () => {
+  it('drops both protected snapshots but not preview data or preferences on sign-out', () => {
     Cache.set('matches', []);
     Cache.persistSnapshot();
+    localStorage.setItem(`ui-desktop:${OFFLINE_SNAPSHOT_KEY}`, '{}');
+    localStorage.setItem(`preview-desktop:${OFFLINE_SNAPSHOT_KEY}`, '{}');
+    localStorage.setItem('ui-desktop:mexicano_theme', '"light"');
+    Store.setCurrentUser('Alice');
     Store.clearSupabaseSession();
     expect(localStorage.getItem(OFFLINE_SNAPSHOT_KEY)).toBeNull();
+    expect(localStorage.getItem(`ui-desktop:${OFFLINE_SNAPSHOT_KEY}`)).toBeNull();
+    expect(localStorage.getItem(`preview-desktop:${OFFLINE_SNAPSHOT_KEY}`)).toBe('{}');
+    expect(localStorage.getItem('ui-desktop:mexicano_theme')).toBe('"light"');
+    expect(Store.getCurrentUser()).toBe('');
+    expect(Cache.has('matches')).toBe(false);
   });
 });
 

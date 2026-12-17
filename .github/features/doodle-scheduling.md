@@ -3,7 +3,7 @@
 ## Logic Flow
 1. **User selects month** → navigate calendar with prev/next buttons
 2. **System fetches valid dates** → `getAllDatesInMonth()` finds all Tuesdays/Thursdays in month
-3. **Player toggles dates** → click playable dates (not past, not non-Tue/Thu) to stage availability changes. Members edit only themselves; admins can edit any player's row in Overall availability.
+3. **Player toggles dates** → click playable dates (not past, not non-Tue/Thu) to stage availability changes. In the current UI users edit only their own rows. In the desktop UI, admins can edit any player's row in Overall availability.
 4. **Save applies changed players only** → re-pull the latest month, then call `saveDoodle()` only for players whose staged selections differ from the original snapshot. It validates dates, updates Store, computes date diffs (`selectedAdded`/`selectedRemoved`), and emits `doodle-changed`. Untouched players retain the latest remote selections.
 5. **Supabase sync** → `pushDoodleNow()` sends one `save_doodle` mutation with the changed players and their new changelog entries. Telegram alerts fire per changed player only after persistence succeeds. `pullDoodleMonth()` loads the latest month on page load.
 
@@ -46,7 +46,7 @@ doodle_changelog[yearMonth] = [
 ### getDoodle() output
 - Returns transformed entries with `selected` bool dict + `allowEdit` flag
 - `selected` = map `date → boolean` for all valid month dates
-- `allowEdit = true` if `Store.isAdministrator()` or `entry.name === currentUser`
+- `allowEdit = true` if `entry.name === currentUser` or the desktop renderer opts into admin editing and `Store.isAdministrator()` is true.
 
 ### Local persistence path
 - Stored as: `{year}/{yearMonth}/doodle_{yearMonth}.json`
@@ -64,7 +64,7 @@ doodle_changelog[yearMonth] = [
 
 ## Edge Cases
 - **Date validation**: `saveDoodle()` throws if any date not in `allDates` (e.g., wrong month, wrong day-of-week)
-- **Edit permission**: members can modify only their own entry; admins can modify every player's future selections in the matrix. Supabase enforces the same role distinction.
+- **Edit permission**: members can modify only their own entry; desktop admins can modify every player's future selections in the matrix. Supabase enforces the role distinction.
 - **Empty selections**: admins also see every roster member and existing doodle entry, even with no future selections. Removing a player's last selection keeps the row visible.
 - **Cancel**: discard all staged player changes, including selections for players without a saved doodle entry.
 - **Month boundaries**: Feb 28/29 handled by native `Date` API
@@ -78,7 +78,7 @@ doodle_changelog[yearMonth] = [
 - **Monthly scope only** — no multi-month or seasonal doodles
 - **Tues/Thurs hardcoded** — dow check `=== 2 || === 4`; no config
 - **JSON keys use YYYY-MM** — Store keys, filenames, API params
-- **Role-aware edit check** — `getDoodle()` and matrix cells allow the current user or an admin; past dates remain read-only
+- **Role-aware edit check** — `getDoodle()` allows the current user, or an admin when called with `{ allowAdminEdit: true }`. Past dates remain read-only.
 - **Per-month changelog scope** — Supabase changelog entries are scoped by `year_month`; UI reads only the active month
 - **Unlimited month changelog entries** — no cap trimming in service
 - **Dev-server only** — `writeDoodle()` silent no-op on deployed (GitHub Pages)
@@ -88,7 +88,7 @@ doodle_changelog[yearMonth] = [
 - **Persistence**: `js/services/local.js` → `writeDoodle()` (dev-server JSON writes)
 - **Supabase sync**: `js/services/backend.js` → `pushDoodleNow()`, `pullDoodleMonth()` (remote sync)
 - **Store**: `js/store.js` → `getDoodle()`, `setDoodle()`, `getDoodleChangelog()`, `setDoodleChangelog()`, `getCurrentUser()`
-- **UI**: `js/pages/doodle.js` (calendar grid + matrix table + changelog)
+- **UI**: `js/pages/doodle.js` (current); `js/desktop/pages/doodle.js` (desktop with admin matrix editing).
 - **Events**: `js/state.js` → `doodle-changed` emitted on save
 
 ## UI Behavior
@@ -99,7 +99,7 @@ doodle_changelog[yearMonth] = [
 - **Changelog**: month-specific "Recent Changes" collapsible section (collapsed by default). Shows last 5 entries when collapsed, up to 20 when expanded. Toggle with click on header (▶/▼ arrow). Each row is a one-liner: player name anchored left, timestamp anchored right. Click any row opens a native `<dialog>` with full details (month, added dates, removed dates, full timestamp).
 - **Player Overview**: collapsible `<details>` section below "Overall availability". Shows actual tournament participation for the current month. Players sourced from `Store.getMonthlyOverview(ym)` (players_overview.json), unioned with participants of match + **manual attendance** dates; falls back to participants when no overview. Participation (columns + played count) built by `buildMonthParticipation(matches, Store.getManualAttendance(), ym)` — merges `Store.getMatches()` with manual (no-tournament) attendance entries for the month. ✓ where player actually played. ID column shows `MatchPadelId` from players_summary; for `MatchPadelId === 0` players the ID cell shows `playedCount × 90kr` cost instead (manual dates count toward played + cost). 💰 emoji shown inline next to name for players without a MatchPadel account. Date columns collapsible via "◀/▶ Dates" toggle button (`.dates-hidden` CSS class).
 
-## Admin Editing Acceptance Pairs
+## Desktop Admin Editing Acceptance Pairs
 - Admin Alice, Bob selected `2026-11-12`, click Bob's `2026-11-12` cell => Bob stays visible with an unselected pending cell; Save persists Bob with `selectedDates: []`, logs the removal, and alerts for Bob rather than Alice.
 - Admin Alice, roster member Charlie has no doodle entry, click Charlie's `2026-11-19` cell => Charlie has exactly one selected pending cell; Save creates Charlie's selection.
 - Admin Alice stages changes for Bob and Charlie, then Cancel => original checkmarks and totals return, no pending cells or save bar remain, and no remote write occurs.

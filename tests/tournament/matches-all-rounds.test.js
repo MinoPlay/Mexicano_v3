@@ -40,7 +40,7 @@ vi.mock('../../js/components/toast.js', () => ({
 const { renderDayStatsIntoMock } = vi.hoisted(() => ({
   renderDayStatsIntoMock: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('../../js/pages/statistics.js', () => ({
+vi.mock('../../js/desktop/pages/statistics.js', () => ({
   renderDayStatsInto: renderDayStatsIntoMock,
   showPlayerProfile: vi.fn(),
 }));
@@ -60,7 +60,7 @@ function makeLocalStorage() {
 const localStorageStub = makeLocalStorage();
 vi.stubGlobal('localStorage', localStorageStub);
 
-import { renderTournament } from '../../js/pages/tournament.js';
+import { renderTournament } from '../../js/desktop/pages/tournament.js';
 import { Store } from '../../js/store.js';
 import { State } from '../../js/state.js';
 import ADMINISTRATORS from '../../data/administrators.json';
@@ -398,7 +398,7 @@ describe('Tournament Matches panel — player filter', () => {
     pickPlayer(container, '');
     expect(container.querySelectorAll('.is-filtered-player')).toHaveLength(0);
 
-    const css = fs.readFileSync(path.resolve('css/pages.css'), 'utf8');
+    const css = fs.readFileSync(path.resolve('desktop/css/desktop.css'), 'utf8');
     expect(css).toMatch(/\.match-team-name\.is-filtered-player\s*\{[^}]*color:\s*var\(--color-primary\)/);
   });
 

@@ -22,7 +22,7 @@ vi.mock('../../js/services/backend.js', () => ({
   ensureDayMatchesLoaded: (...a) => backend.ensureDayMatchesLoaded(...a),
 }));
 
-import { renderHome } from '../../js/pages/home.js';
+import { renderHome } from '../../js/desktop/pages/home.js';
 
 function kpiValues(container) {
   return Object.fromEntries([...container.querySelectorAll('#home-kpis .kpi')].map(k => [
@@ -154,7 +154,7 @@ describe('Home KPIs — latest tournament', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);
     renderHome(container, {});
-    await vi.waitFor(() => expect(backend.pullMonthlyOverview).toHaveBeenCalled());
+    await vi.waitFor(() => expect(backend.pullMonthlyOverview).toHaveBeenCalled());
     // Route pull completes -> router re-renders into the same container.
     const now = new Date();
     const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;

@@ -17,12 +17,11 @@ import {
 } from '../services/tournament.js';
 import { showErrorDialog } from '../components/error-dialog.js';
 import { rankPlayers } from '../services/ranking.js';
-import { calculateTournamentMatchEloChanges, calculateTournamentEloProgression } from '../services/elo.js';
+import { calculateTournamentMatchEloChanges } from '../services/elo.js';
 import { State } from '../state.js';
 import { Store } from '../store.js';
 import { showToast } from '../components/toast.js';
-import { renderDayStatsInto } from './statistics.js';
-import { drawLineChart, drawEmptyChart, setupTooltip, buildDatasets, buildEntryColorMap } from './elo-charts.js';
+import { renderDayStatsInto, showPlayerProfile } from './statistics.js';
 
 // Shrinks matched elements' font-size so a name plus its confirmation checkmark
 // never exceeds the on-screen width of our longest real player name — keeps
@@ -76,11 +75,8 @@ function formatEloChange(delta) {
 export function renderTournament(container, params) {
   const date = params.date;
   let tournament = null;
-  let matchesOrder = 'asc'; // 'desc' = last round first, 'asc' = first round first
-  let playerFilter = ''; // '' = all players, otherwise the exact player name
-  const eloHidden = new Set(); // players switched off in the ELO progression chart (kept across re-renders)
-  let eloShowDeltas = false; // ELO change labels in the ELO progression chart; set by the Matches player filter
-  let eloChartCleanup = null;
+  let currentTab = 'matches';
+  let viewingRound = -1; // -1 means latest
   let unsubscribe = null;
   let isLoading = false;
 
@@ -91,7 +87,7 @@ export function renderTournament(container, params) {
     const active = getActiveTournament();
     if (active && active.tournamentDate === date) {
       tournament = active;
-
+      if (tournament.isCompleted) currentTab = 'leaderboard';
       render();
       // Fire a background refresh so we always show the latest round data,
       // bypassing the session-level pull guard that runs only once per page load.
@@ -114,7 +110,7 @@ export function renderTournament(container, params) {
                     Store.setMatches([...withoutDate, ...fetched]);
                   }
                   tournament = loadTournamentByDate(date);
-
+                  if (tournament?.isCompleted) currentTab = 'leaderboard';
                   render();
                 });
               }
@@ -127,7 +123,7 @@ export function renderTournament(container, params) {
 
     tournament = loadTournamentByDate(date);
     if (tournament) {
-
+      if (tournament.isCompleted) currentTab = 'leaderboard';
       render();
       return;
     }
@@ -140,7 +136,7 @@ export function renderTournament(container, params) {
         .then(({ ensureDayMatchesLoaded }) => ensureDayMatchesLoaded(date))
         .then(() => {
           tournament = loadTournamentByDate(date);
-
+          if (tournament?.isCompleted) currentTab = 'leaderboard';
           isLoading = false;
           render();
         })
@@ -166,9 +162,14 @@ export function renderTournament(container, params) {
     return tournament && tournament.rounds ? tournament.rounds.length : 0;
   }
 
-  function render() {
-    cleanupEloChart();
+  function getViewingRoundIndex() {
+    const total = getTotalRounds();
+    if (total === 0) return -1;
+    if (viewingRound < 0 || viewingRound >= total) return total - 1;
+    return viewingRound;
+  }
 
+  function render() {
     if (isLoading) {
       container.innerHTML = `
         <div class="page-header">
@@ -204,6 +205,8 @@ export function renderTournament(container, params) {
     }
 
     const totalRounds = getTotalRounds();
+    const roundIdx = getViewingRoundIndex();
+    const isLatestRound = roundIdx === totalRounds - 1;
 
     // Tournament prev/next navigation
     const isAdmin = Store.isAdministrator();
@@ -219,7 +222,7 @@ export function renderTournament(container, params) {
         <button class="btn btn-ghost btn-sm" id="tournament-prev" ${prevDate ? `data-date="${prevDate}"` : 'disabled'} aria-label="Previous tournament">◀</button>
         <div style="text-align:center;flex:1">
           <h1 style="font-size:var(--font-size-base)">${formatDate(date)}</h1>
-          <span class="text-sm text-secondary">${totalRounds > 0 ? `${totalRounds} round${totalRounds === 1 ? '' : 's'}` : 'No rounds'}</span>
+          <span class="text-sm text-secondary">${totalRounds > 0 ? `Round ${roundIdx + 1}/${totalRounds}` : 'No rounds'}</span>
         </div>
         <div style="display:flex;align-items:center;gap:var(--space-xs)">
           ${getStatusBadge(tournament)}
@@ -227,28 +230,16 @@ export function renderTournament(container, params) {
         </div>
       </div>
 
-      <div class="tournament-toolbar">
+      <div class="tabs" id="tournament-tabs">
+        <button class="tab ${currentTab === 'matches' ? 'active' : ''}" data-tab="matches">Matches</button>
+        <button class="tab ${currentTab === 'leaderboard' ? 'active' : ''}" data-tab="leaderboard">Leaderboard</button>
         <div style="display:flex;align-items:center;gap:var(--space-xs);margin-left:auto" id="access-code-area">
           ${tournament.accessCode ? `<span class="text-sm" style="color:var(--color-primary)"><strong>Code: ${tournament.accessCode}</strong></span>` : ''}
           ${isAdmin ? `<button class="btn btn-ghost btn-xs" id="edit-access-code" title="Edit access code">✎</button>` : ''}
         </div>
       </div>
 
-      <div class="page-content tournament-desktop">
-        <section class="panel"><div class="panel-header"><span class="panel-title">Matches</span>
-          <div class="panel-actions">
-            ${totalRounds > 0 ? '<select id="matches-player-filter" aria-label="Filter by player" style="width:auto"></select>' : ''}
-            <div class="panel-actions" id="matches-order" role="group" aria-label="Round order"></div>
-          </div></div>
-          <div class="panel-body" id="tournament-content"></div></section>
-        <aside class="tournament-side">
-          <section class="panel"><div class="panel-header"><span class="panel-title">Leaderboard</span></div>
-            <div class="panel-body flush" id="tournament-leaderboard"></div></section>
-          <section class="panel tournament-elo-chart" id="tournament-elo"><div class="panel-header"><span class="panel-title">ELO Progression</span>
-            <span class="panel-actions"><span class="panel-subtitle">Round 0 = before the tournament</span><span id="tournament-elo-actions"></span></span></div>
-            <div class="panel-body flush" id="tournament-elo-body"></div></section>
-        </aside>
-      </div>
+      <div class="page-content" id="tournament-content"></div>
     `;
 
     // Tournament prev/next navigation
@@ -256,6 +247,14 @@ export function renderTournament(container, params) {
     const nextBtn = container.querySelector('#tournament-next');
     if (prevBtn?.dataset.date) prevBtn.addEventListener('click', () => { window.location.hash = `/tournament/${prevBtn.dataset.date}`; });
     if (nextBtn?.dataset.date) nextBtn.addEventListener('click', () => { window.location.hash = `/tournament/${nextBtn.dataset.date}`; });
+
+    // Tab switching
+    container.querySelector('#tournament-tabs').addEventListener('click', (e) => {
+      const tab = e.target.closest('.tab');
+      if (!tab) return;
+      currentTab = tab.dataset.tab;
+      render();
+    });
 
     // Edit access code (inline editor; prompt() unsupported in PWA)
     const editBtn = container.querySelector('#edit-access-code');
@@ -287,77 +286,17 @@ export function renderTournament(container, params) {
       });
     }
 
-    renderMatchesPanel();
-    renderEloPanel();
-    renderLeaderboardTab(container.querySelector('#tournament-leaderboard')).catch(() => {});
-  }
+    const content = container.querySelector('#tournament-content');
 
-  // ─── Matches panel: player filter + order control + all rounds ───
-  // Re-rendered on its own when the order/filter changes so the leaderboard is not reloaded.
-  function renderMatchesPanel() {
-    const names = getPlayerNames();
-    // The picked player can vanish (e.g. rounds regenerated) — fall back to everyone
-    if (playerFilter && !names.includes(playerFilter)) playerFilter = '';
-    renderPlayerFilter(names);
-    renderOrderToggle();
-    renderMatchesTab(container.querySelector('#tournament-content'));
-  }
-
-  // Everyone who has a match on this day, alphabetically
-  function getPlayerNames() {
-    const names = new Set();
-    for (const round of tournament?.rounds || []) {
-      for (const m of round.matches || []) {
-        [m.player1, m.player2, m.player3, m.player4].forEach(p => { if (p?.name) names.add(p.name); });
-      }
+    if (currentTab === 'matches') {
+      renderMatchesTab(content, roundIdx, totalRounds, isLatestRound);
+    } else {
+      renderLeaderboardTab(content).catch(() => {});
     }
-    return [...names].sort((a, b) => a.localeCompare(b));
-  }
-
-  function renderPlayerFilter(names) {
-    const select = container.querySelector('#matches-player-filter');
-    if (!select) return;
-    select.innerHTML = `<option value="">All players</option>`
-      + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-    select.value = playerFilter;
-    select.addEventListener('change', () => {
-      playerFilter = select.value;
-      renderMatchesTab(container.querySelector('#tournament-content'));
-      eloHidden.clear();
-      eloShowDeltas = !!playerFilter;
-      if (playerFilter) {
-        const others = Object.keys(calculateTournamentEloProgression(tournament, Store.getPlayersSummary())?.players || {});
-        others.filter(n => n !== playerFilter).forEach(n => eloHidden.add(n));
-      }
-      cleanupEloChart();
-      renderEloPanel();
-    });
-  }
-
-  function renderOrderToggle() {
-    const el = container.querySelector('#matches-order');
-    if (!el) return;
-    // Nothing to reorder with fewer than two rounds
-    if (getTotalRounds() < 2) {
-      el.innerHTML = '';
-      return;
-    }
-    const option = (order, label) => `
-      <button type="button" class="btn btn-sm ${matchesOrder === order ? 'btn-primary' : 'btn-secondary'}"
-        data-order="${order}" aria-pressed="${matchesOrder === order}">${label}</button>`;
-    el.innerHTML = option('desc', 'Last round first') + option('asc', 'First round first');
-    el.querySelectorAll('[data-order]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (btn.dataset.order === matchesOrder) return;
-        matchesOrder = btn.dataset.order;
-        renderMatchesPanel();
-      });
-    });
   }
 
   // ─── Matches Tab ───
-  function renderMatchesTab(content) {
-    const totalRounds = getTotalRounds();
+  function renderMatchesTab(content, roundIdx, totalRounds, isLatestRound) {
     if (totalRounds === 0) {
       content.innerHTML = `
         <div class="empty-state">
@@ -368,9 +307,10 @@ export function renderTournament(container, params) {
       return;
     }
 
-    const rounds = tournament.rounds;
-    const latestIdx = totalRounds - 1;
-    const canScore = Store.isAdministrator() && !tournament.isCompleted;
+    const round = tournament.rounds[roundIdx];
+    const matches = round.matches || [];
+    const roundComplete = round && isRoundComplete(round);
+    const isPastRound = !isLatestRound;
 
     const confirmedNames = new Set(
       (tournament.players || [])
@@ -384,77 +324,13 @@ export function renderTournament(container, params) {
       return side === 'left' ? `${check} ${esc(name)}` : `${esc(name)} ${check}`;
     };
 
-    // Per-match ELO change badge sits on the inner side of the name, next to the score
+    // Per-match ELO change badge sits on the inner side of the name, next to "vs"
     const eloChanges = calculateTournamentMatchEloChanges(tournament, Store.getPlayersSummary());
     const nameWithElo = (name, side, delta) => {
       const label = nameWithCheck(name, side);
       if (delta == null) return label;
       const badge = formatEloChange(delta);
       return side === 'left' ? `${label} ${badge}` : `${badge} ${label}`;
-    };
-
-    // One line per match: court | team 1 | score vs score | team 2.
-    // Indexes stay the original round/match ones so a filtered card scores the right match.
-    const roundSectionHtml = (roundIdx) => {
-      const cards = (rounds[roundIdx].matches || []).map((match, idx) => {
-        const team1Name1 = match.player1?.name || '?';
-        const team1Name2 = match.player2?.name || '?';
-        const team2Name1 = match.player3?.name || '?';
-        const team2Name2 = match.player4?.name || '?';
-        if (playerFilter && ![team1Name1, team1Name2, team2Name1, team2Name2].includes(playerFilter)) return '';
-
-        const completed = isMatchComplete(match);
-        const deltas = eloChanges.get(match) || [];
-        let scoreCell = '<span class="match-vs">vs</span>';
-        if (completed) {
-          scoreCell = `<span class="match-score-value">${match.team1Score}</span>${scoreCell}<span class="match-score-value">${match.team2Score}</span>`;
-        } else if (canScore) {
-          scoreCell = '<span class="match-hint">Tap to score</span>';
-        }
-
-        const nameCell = (name, side, delta) => {
-          const cls = playerFilter && name === playerFilter ? 'match-team-name is-filtered-player' : 'match-team-name';
-          return `<span class="${cls}">${nameWithElo(name, side, delta)}</span>`;
-        };
-
-        return `
-        <div class="match-card ${completed ? 'completed' : ''}" data-round-idx="${roundIdx}" data-match-idx="${idx}">
-          <div class="match-court">Court ${tournament.courts?.[idx] ?? idx + 1}</div>
-          <div class="match-team match-team-left">
-            ${nameCell(team1Name1, 'left', deltas[0])}
-            ${nameCell(team1Name2, 'left', deltas[1])}
-          </div>
-          <div class="match-score">${scoreCell}</div>
-          <div class="match-team match-team-right">
-            ${nameCell(team2Name1, 'right', deltas[2])}
-            ${nameCell(team2Name2, 'right', deltas[3])}
-          </div>
-        </div>`;
-      }).join('');
-
-      // A round without any match of the picked player (sat out) is not shown
-      if (!cards) return '';
-      return `
-        <div class="round-section" data-round-idx="${roundIdx}">
-          <div class="round-label"><span class="round-title">Round ${roundIdx + 1}</span></div>
-          <div class="round-matches">${cards}</div>
-        </div>`;
-    };
-
-    // Admin actions belong to the latest round, wherever it sits in the list
-    const adminActionsHtml = () => {
-      const allScored = rounds.every(r => isRoundComplete(r));
-
-      let out = '<div class="round-actions mt-lg flex flex-col gap-sm">';
-      if (isRoundComplete(rounds[latestIdx])) {
-        out += `<button class="btn btn-primary btn-block" id="next-round-btn">Next Round</button>`;
-      }
-      out += `<button class="btn btn-danger btn-block" id="end-tournament-btn">End Tournament</button>`;
-      if (!allScored) {
-        out += `<p class="text-sm text-secondary text-center">Unscored matches will be removed when ending</p>`;
-      }
-      out += `<button class="btn btn-ghost btn-block" id="delete-tournament-btn" style="color:var(--color-danger)">Delete Tournament</button>`;
-      return out + '</div>';
     };
 
     let html = '';
@@ -468,26 +344,93 @@ export function renderTournament(container, params) {
       html += `<button class="btn btn-success btn-block mb-md" id="confirm-attendance-btn">✅ Confirm attendance</button>`;
     }
 
-    // Editing an earlier round regenerates the later ones — warn once, up front
-    if (canScore && totalRounds > 1) {
+    // Round navigation
+    if (totalRounds > 1) {
+      html += `
+        <div class="round-header">
+          <button class="btn btn-ghost btn-sm" id="prev-round" ${roundIdx <= 0 ? 'disabled' : ''}>◀</button>
+          <span class="round-title">Round ${roundIdx + 1}</span>
+          <button class="btn btn-ghost btn-sm" id="next-round" ${roundIdx >= totalRounds - 1 ? 'disabled' : ''}>▶</button>
+        </div>
+      `;
+    }
+
+    if (isPastRound) {
       html += `<div class="card mb-md" style="background:var(--color-warning-light);border-color:var(--color-warning);padding:var(--space-sm) var(--space-md)">
-        <span class="text-sm" style="color:var(--color-warning)">⚠ Editing a previous round will regenerate subsequent rounds</span>
+        <span class="text-sm" style="color:var(--color-warning)">⚠ Editing will regenerate subsequent rounds</span>
       </div>`;
     }
 
-    // Every round, in the chosen order. Courts keep their order inside a round.
-    // One .round-list grid: rounds, courts and cards line up on its columns (subgrid).
-    const roundOrder = rounds.map((_, i) => i);
-    if (matchesOrder === 'desc') roundOrder.reverse();
-    html += '<div class="round-list">';
-    roundOrder.forEach(roundIdx => {
-      html += roundSectionHtml(roundIdx);
-      if (canScore && roundIdx === latestIdx) html += adminActionsHtml();
+    // Match cards
+    matches.forEach((match, idx) => {
+      const completed = isMatchComplete(match);
+      const team1Name1 = match.player1?.name || '?';
+      const team1Name2 = match.player2?.name || '?';
+      const team2Name1 = match.player3?.name || '?';
+      const team2Name2 = match.player4?.name || '?';
+      const deltas = eloChanges.get(match) || [];
+
+      html += `
+        <div class="match-card ${completed ? 'completed' : ''}" data-match-idx="${idx}">
+          <div class="match-court">Court ${tournament.courts?.[idx] ?? idx + 1}</div>
+          <div class="match-teams">
+            <div class="match-team">
+              <span class="match-team-name">${nameWithElo(team1Name1, 'left', deltas[0])}</span>
+              <span class="match-team-name">${nameWithElo(team1Name2, 'left', deltas[1])}</span>
+            </div>
+            <span class="match-vs">vs</span>
+            <div class="match-team" style="text-align:right">
+              <span class="match-team-name">${nameWithElo(team2Name1, 'right', deltas[2])}</span>
+              <span class="match-team-name">${nameWithElo(team2Name2, 'right', deltas[3])}</span>
+            </div>
+          </div>
+          ${completed
+            ? `<div class="match-score">
+                <span class="match-score-value">${match.team1Score}</span>
+                <span class="match-score-separator">–</span>
+                <span class="match-score-value">${match.team2Score}</span>
+              </div>`
+            : tournament.isCompleted
+              ? ''
+              : Store.isAdministrator() ? `<div class="text-center text-sm text-secondary mt-sm">Tap to score</div>` : ''
+          }
+        </div>
+      `;
     });
-    html += '</div>';
+
+    // Action buttons (admin only)
+    if (Store.isAdministrator() && isLatestRound && !tournament.isCompleted) {
+      const allScored = tournament.rounds.every(r => isRoundComplete(r));
+
+      html += '<div class="mt-lg flex flex-col gap-sm">';
+      if (roundComplete) {
+        html += `<button class="btn btn-primary btn-block" id="next-round-btn">Next Round</button>`;
+      }
+      html += `<button class="btn btn-danger btn-block" id="end-tournament-btn">End Tournament</button>`;
+      if (!allScored) {
+        html += `<p class="text-sm text-secondary text-center">Unscored matches will be removed when ending</p>`;
+      }
+      html += `<button class="btn btn-ghost btn-block" id="delete-tournament-btn" style="color:var(--color-danger)">Delete Tournament</button>`;
+      html += '</div>';
+    } else if (Store.isAdministrator() && !tournament.isCompleted) {
+      // Not the latest round view but still an incomplete tournament — allow delete
+      html += '<div class="mt-lg flex flex-col gap-sm">';
+      html += `<button class="btn btn-ghost btn-block" id="delete-tournament-btn" style="color:var(--color-danger)">Delete Tournament</button>`;
+      html += '</div>';
+    }
 
     content.innerHTML = html;
     fitNamesToMaxWidth(content, '.match-team-name');
+
+    // Event: round navigation
+    content.querySelector('#prev-round')?.addEventListener('click', () => {
+      viewingRound = roundIdx - 1;
+      render();
+    });
+    content.querySelector('#next-round')?.addEventListener('click', () => {
+      viewingRound = roundIdx + 1;
+      render();
+    });
 
     // Event: confirm attendance (self-confirm, any player)
     content.querySelector('#confirm-attendance-btn')?.addEventListener('click', async () => {
@@ -526,10 +469,11 @@ export function renderTournament(container, params) {
     });
 
     // Event: click match to score (disabled for completed tournaments or non-admin)
-    if (canScore) {
+    if (Store.isAdministrator() && !tournament.isCompleted) {
       content.querySelectorAll('.match-card').forEach(card => {
         card.addEventListener('click', () => {
-          openScoreSheet(parseInt(card.dataset.roundIdx, 10), parseInt(card.dataset.matchIdx, 10));
+          const matchIdx = parseInt(card.dataset.matchIdx, 10);
+          openScoreSheet(roundIdx, matchIdx);
         });
       });
     }
@@ -538,6 +482,7 @@ export function renderTournament(container, params) {
     content.querySelector('#next-round-btn')?.addEventListener('click', () => {
       try {
         startNextRound(tournament);
+        viewingRound = -1;
         showToast('Next round started!');
         render();
       } catch (err) {
@@ -589,110 +534,6 @@ export function renderTournament(container, params) {
     });
   }
 
-  // ─── ELO progression panel: every player's ELO per round, round 0 = before the tournament ───
-  // Chart and chips are the ones of the ELO Charts page (Latest Tournament). Chips show/hide a player's
-  // curve; colours follow the alphabetical chip order so a curve keeps its colour while others toggle.
-  function cleanupEloChart() {
-    if (eloChartCleanup) { eloChartCleanup(); eloChartCleanup = null; }
-  }
-
-  function renderEloPanel() {
-    const body = container.querySelector('#tournament-elo-body');
-    if (!body) return;
-    const actions = container.querySelector('#tournament-elo-actions');
-    if (actions) actions.replaceChildren();
-
-    const history = calculateTournamentEloProgression(tournament, Store.getPlayersSummary());
-    const names = Object.keys(history?.players || {}).sort((a, b) => a.localeCompare(b));
-    if (!names.length) {
-      const note = history ? 'No ELO data yet' : 'ELO progression not available for this tournament';
-      body.innerHTML = `<p class="tournament-elo-note text-secondary text-sm">${note}</p>`;
-      return;
-    }
-
-    const colors = buildEntryColorMap(names);
-    const picker = document.createElement('div');
-    picker.className = 'elo-member-picker elo-cache-picker';
-    picker.setAttribute('role', 'group');
-    picker.setAttribute('aria-label', 'Players shown in the chart');
-
-    const canvas = document.createElement('canvas');
-    canvas.className = 'chart-canvas';
-    canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'ELO of each player per round');
-    const chartBox = document.createElement('div');
-    chartBox.className = 'chart-container-bleed';
-    chartBox.appendChild(canvas);
-
-    const draw = () => {
-      if (!canvas.getBoundingClientRect().width) return; // not laid out (yet)
-      const players = {};
-      for (const name of names) if (!eloHidden.has(name)) players[name] = history.players[name];
-      if (!Object.keys(players).length) {
-        drawEmptyChart(canvas, 'No players selected');
-        return;
-      }
-      const datasets = buildDatasets({ players, rounds: history.rounds }, colors, pt => `Round ${pt.round}`);
-      drawLineChart(canvas, datasets, { xLabels: history.rounds, smooth: true, showXLabels: true, showDeltas: eloShowDeltas });
-    };
-
-    const deltaBtn = document.createElement('button');
-    deltaBtn.type = 'button';
-    deltaBtn.id = 'tournament-elo-deltas';
-    deltaBtn.className = 'elo-header-smooth-btn';
-    deltaBtn.title = 'Toggle ELO change labels';
-    deltaBtn.textContent = 'Δ';
-    const syncDeltaBtn = () => {
-      deltaBtn.classList.toggle('active', eloShowDeltas);
-      deltaBtn.setAttribute('aria-pressed', String(eloShowDeltas));
-    };
-    syncDeltaBtn();
-    deltaBtn.addEventListener('click', () => {
-      eloShowDeltas = !eloShowDeltas;
-      syncDeltaBtn();
-      draw();
-    });
-    actions?.appendChild(deltaBtn);
-
-    for (const name of names) {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'elo-cache-chip';
-      const dot = document.createElement('span');
-      dot.className = 'elo-member-chip-dot';
-      dot.style.background = colors[name];
-      chip.append(dot, name);
-      const sync = () => {
-        const shown = !eloHidden.has(name);
-        chip.classList.toggle('active', shown);
-        chip.setAttribute('aria-pressed', String(shown));
-      };
-      sync();
-      chip.addEventListener('click', () => {
-        if (!eloHidden.delete(name)) eloHidden.add(name);
-        sync();
-        draw();
-      });
-      picker.appendChild(chip);
-    }
-
-    body.replaceChildren(picker, chartBox);
-
-    let frame = 0;
-    const redraw = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(draw);
-    };
-    window.addEventListener('resize', redraw);
-    const stopTooltip = setupTooltip(canvas);
-    eloChartCleanup = () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', redraw);
-      stopTooltip();
-    };
-    redraw();
-  }
-
   // ─── Leaderboard Tab ───
   async function renderLeaderboardTab(content) {
     content.innerHTML = '<p class="text-center mt-lg">🎾 Loading…</p>';
@@ -701,7 +542,7 @@ export function renderTournament(container, params) {
 
     if (dayMatches.length > 0) {
       const isLatest = date === getLatestCompleteTournamentDate();
-      await renderDayStatsInto(content, dayMatches, date, isLatest, name => { window.location.hash = `/players?p=${encodeURIComponent(name)}`; });
+      await renderDayStatsInto(content, dayMatches, date, isLatest, name => showPlayerProfile(name));
       return;
     }
 
@@ -1015,7 +856,6 @@ export function renderTournament(container, params) {
   // Cleanup
   return () => {
     if (unsubscribe) unsubscribe();
-    cleanupEloChart();
     // Remove any stray sheets/overlays
     document.querySelectorAll('.bottom-sheet-overlay, .bottom-sheet, .dialog-overlay').forEach(el => el.remove());
   };

@@ -8,12 +8,14 @@ description: >
 # Home tab
 
 ## Purpose
+
+This reference describes the desktop variant. The current UI at the site root keeps its existing renderer and navigation.
 The Home tab is the desktop dashboard for route `/`. It is available to all users and summarizes the current state in a `dash-grid`: KPI row, active tournament, latest tournament, current month, and their ELO movers.
 
-The page is implemented by `renderHome(container, params)` in `js/pages/home.js` and registered in `js/app.js` as `'/'`. Player names in dashboard tables link to the Players hub with `#/players?p=<name>`.
+The page is implemented by `renderHome(container, params)` in `js/desktop/pages/home.js` and registered in `js/desktop/ui.js` as `'/'`. Player names in dashboard tables link to the Players hub with `#/players?p=<name>`.
 
 ## Rules / Logic
-- Routing is registered in `js/app.js`: route `'/'` maps to `renderHome`.
+- Routing is registered in `js/desktop/ui.js`: route `'/'` maps to `renderHome`.
 - `renderHome(container, params)` is the exported page renderer. `params` is not used.
 - The page reads the active tournament with `getActiveTournament()`, then suppresses it if `Store.getTournamentsIndex()` already marks the same `tournamentDate` as complete. This prevents stale `active_tournament` localStorage data from appearing as live.
 - Latest tournament selection uses `getLatestCompleteTournamentDate()`. That function prefers complete entries from the tournaments index and falls back to locally cached match dates, excluding an in-progress active tournament date.
@@ -46,8 +48,8 @@ The page is implemented by `renderHome(container, params)` in `js/pages/home.js`
 - `State`, `calculateAllEloRankings`, and `getMembers` are imported in `home.js` but are not used by the current implementation.
 
 ## Key Files & Symbols
-- `js/pages/home.js` — exports `renderHome`, `shouldShowConfirmationPopup`, and `buildConfirmationAlertMessage`; local helpers include `getCurrentYearMonth`, `getPrevYearMonth`, `formatMonth`, `overviewToStats`, `formatDate`, `renderKpis`, `renderMovers`, `renderTable`, and `renderCurrentMonthTable`.
-- `js/app.js` — registers route `'/'` to `renderHome`.
+- `js/desktop/pages/home.js` — exports `renderHome`, `shouldShowConfirmationPopup`, and `buildConfirmationAlertMessage`; local helpers include `getCurrentYearMonth`, `getPrevYearMonth`, `formatMonth`, `overviewToStats`, `formatDate`, `renderKpis`, `renderMovers`, `renderTable`, and `renderCurrentMonthTable`.
+- `js/desktop/ui.js` — registers route `'/'` to `renderHome`.
 - `js/cache.js` — stores `home_matches` and `home_players_summary`.
 - `js/store.js` — supplies matches, active tournament, current user, Supabase config, monthly overview, tournaments index, and cache mutation helpers used by refresh flows.
 - `js/services/tournament.js` — `getActiveTournament`, `getLatestCompleteTournamentDate`, and `confirmAttendanceAndPush`.
@@ -56,8 +58,8 @@ The page is implemented by `renderHome(container, params)` in `js/pages/home.js`
 - `js/services/backend.js` — Home route hydration, `ensureDayMatchesLoaded`, and `pullMonthlyOverview`.
 - `js/services/telegram.js` — `sendTournamentConfirmationAlert`.
 - `js/components/notification-bell.js` — `renderNotificationBell`.
-- `js/components/nav.js` — desktop `renderNav()` creates the left `nav.side-nav` shell used around this page.
-- `css/desktop.css` — desktop layout classes used here, including `dash-grid`, `span-6`, `span-12`, `panel`, `kpi-row`, and `kpi`.
+- `js/desktop/components/nav.js` — desktop `renderNav()` creates the left `nav.side-nav` shell used around this page.
+- `desktop/css/desktop.css` — desktop layout classes used here, including `dash-grid`, `span-6`, `span-12`, `panel`, `kpi-row`, and `kpi`.
 
 ## Data
 - Store/localStorage keys read directly or through helpers:
@@ -92,4 +94,4 @@ Home has no sub-tabs. It has these dashboard sections:
 - `.github/features/desktop-ui.md` — desktop dashboard and shell layout changes.
 
 ## Update Protocol
-Update this skill whenever `js/pages/home.js` dashboard render logic, data shape, sorting, sections, player links, or route hydration changes, or when the linked feature MDs change.
+Update this skill whenever `js/desktop/pages/home.js` dashboard render logic, data shape, sorting, sections, player links, or route hydration changes, or when the linked feature MDs change.

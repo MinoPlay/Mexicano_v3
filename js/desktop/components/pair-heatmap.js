@@ -1,8 +1,8 @@
 /**
  * Pair heatmap panel: partner / opponent win% matrix for the most active players.
  */
-import { Store } from '../store.js';
-import { buildPairMatrix, buildPlayerRows } from '../services/player-insights.js';
+import { Store } from '../../store.js';
+import { buildPairMatrix, buildPlayerRows } from '../../services/player-insights.js';
 import { heatColor } from './chart.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,7 +54,7 @@ export function renderPairHeatmap(panelBody) {
     e.target.disabled = true;
     e.target.textContent = '⏳ Loading…';
     try {
-      const { pullForRoute } = await import('../services/backend.js');
+      const { pullForRoute } = await import('../../services/backend.js');
       await pullForRoute('#/__full__');
       if (panelBody.isConnected) draw();
     } catch (err) {

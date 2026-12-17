@@ -1,13 +1,13 @@
 # Tournament — ELO Progression Chart
 
 ## Summary
-The Tournament detail page (`#/tournament/:date`, `js/pages/tournament.js`) has a second panel in
+The Tournament detail page (`#/tournament/:date`, `js/desktop/pages/tournament.js`) has a second panel in
 the right column, **under the Leaderboard**: **ELO Progression**. It plots how every player's ELO
 moved through the rounds of that day, starting at **Round 0** (ELO before the tournament). Each
 player has a toggle chip; switching a chip off hides that player's curve.
 
 The chart is the one from the ELO Charts page ("Latest Tournament" section,
-`js/pages/elo-charts.js`): `drawLineChart`, `drawEmptyChart`, `setupTooltip`, `buildDatasets` are
+`js/desktop/pages/elo-charts.js`): `drawLineChart`, `drawEmptyChart`, `setupTooltip`, `buildDatasets` are
 exported from that module and reused as-is. There is no second chart implementation.
 
 ## Behaviour
@@ -65,7 +65,7 @@ exported from that module and reused as-is. There is no second chart implementat
 - **Cleanup**: the resize listener, pending animation frame and tooltip are released on every
   re-render and when the page is left.
 
-### Layout (`css/desktop.css`)
+### Layout (`desktop/css/desktop.css`)
 - `.tournament-desktop > .tournament-side` = flex column, gap `var(--space-lg)`, still sticky at
   `top: 88px`, now with `max-height: calc(100vh - 104px)` + `overflow-y: auto` so a tall rail
   (long leaderboard + chart) can be scrolled; its panels do not shrink (`flex: none`).

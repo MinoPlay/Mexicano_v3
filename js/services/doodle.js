@@ -21,12 +21,12 @@ export function getAllDatesInMonth(year, month) {
   return dates;
 }
 
-export function getDoodle(year, month) {
+export function getDoodle(year, month, { allowAdminEdit = false } = {}) {
   const yearMonth = `${year}-${String(month).padStart(2, '0')}`;
   const entries = Store.getDoodle(yearMonth);
   const allDates = getAllDatesInMonth(year, month);
   const currentUser = Store.getCurrentUser();
-  const isAdmin = Store.isAdministrator();
+  const canEditAll = allowAdminEdit && Store.isAdministrator();
 
   return entries.map(entry => {
     const selected = {};
@@ -36,7 +36,7 @@ export function getDoodle(year, month) {
     return {
       name: entry.name,
       selected,
-      allowEdit: isAdmin || entry.name === currentUser
+      allowEdit: canEditAll || entry.name === currentUser
     };
   });
 }

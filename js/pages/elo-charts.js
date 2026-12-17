@@ -4,7 +4,6 @@ import {
   getEloHistoryForDateRange,
 } from '../services/elo.js';
 import { Store } from '../store.js';
-import { fontPx } from '../components/chart.js';
 import { getMembers } from '../services/members.js';
 import { pullEloHistoryForPlayerIds, getCachedEloHistoryForPlayerIds } from '../services/backend.js';
 
@@ -51,7 +50,7 @@ export function buildEntryColorMap(orderedNames) {
 
 // ─── Reusable Line Chart ───
 
-export function drawLineChart(canvas, datasets, options = {}) {
+function drawLineChart(canvas, datasets, options = {}) {
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
@@ -73,7 +72,7 @@ export function drawLineChart(canvas, datasets, options = {}) {
   const yRange = yMax - yMin || 1;
 
   // Padding: left space for Y-axis labels, bottom space for X-axis labels when shown
-  const pad = { top: title ? fontPx(28) : 10, right: 10, bottom: showXLabels ? fontPx(22) : 10, left: fontPx(40) };
+  const pad = { top: title ? 28 : 10, right: 10, bottom: showXLabels ? 22 : 10, left: 40 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
@@ -89,7 +88,7 @@ export function drawLineChart(canvas, datasets, options = {}) {
 
   if (title) {
     ctx.fillStyle = cssVar('--text-primary') || '#0f172a';
-    ctx.font = `600 ${fontPx(13)}px ${cssVar('--font-family') || 'sans-serif'}`;
+    ctx.font = `600 13px ${cssVar('--font-family') || 'sans-serif'}`;
     ctx.textAlign = 'center';
     ctx.fillText(title, W / 2, 18);
   }
@@ -99,7 +98,7 @@ export function drawLineChart(canvas, datasets, options = {}) {
   ctx.strokeStyle = gridColor;
   ctx.lineWidth = 1;
   ctx.fillStyle = textColor;
-  ctx.font = `${fontPx(10)}px ${cssVar('--font-family') || 'sans-serif'}`;
+  ctx.font = `10px ${cssVar('--font-family') || 'sans-serif'}`;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   for (let i = 0; i <= gridLines; i++) {
@@ -168,7 +167,7 @@ export function drawLineChart(canvas, datasets, options = {}) {
         ctx.fillStyle = d < 0
           ? (cssVar('--color-danger') || '#ef4444')
           : (cssVar('--color-success') || '#22c55e');
-        ctx.font = `600 ${fontPx(9)}px ${cssVar('--font-family') || 'sans-serif'}`;
+        ctx.font = `600 9px ${cssVar('--font-family') || 'sans-serif'}`;
         // Keep edge labels inside the chart (align at the edges).
         const isLast = pt.x >= xCount - 1;
         const isFirst = pt.x === 0;
@@ -183,7 +182,7 @@ export function drawLineChart(canvas, datasets, options = {}) {
   // X-axis labels (round numbers for Latest Tournament)
   if (showXLabels && xLabels.length) {
     ctx.fillStyle = textColor;
-    ctx.font = `${fontPx(10)}px ${cssVar('--font-family') || 'sans-serif'}`;
+    ctx.font = `10px ${cssVar('--font-family') || 'sans-serif'}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     xLabels.forEach((label, xi) => {
@@ -194,7 +193,7 @@ export function drawLineChart(canvas, datasets, options = {}) {
   canvas._chartMeta = { pad, plotW, plotH, yMin, yRange, xCount, datasets, xLabels };
 }
 
-export function drawEmptyChart(canvas, message) {
+function drawEmptyChart(canvas, message) {
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
@@ -211,7 +210,7 @@ export function drawEmptyChart(canvas, message) {
   ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = textColor;
-  ctx.font = `500 ${fontPx(12)}px ${cssVar('--font-family') || 'sans-serif'}`;
+  ctx.font = `500 12px ${cssVar('--font-family') || 'sans-serif'}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(message, W / 2, H / 2);
@@ -220,7 +219,7 @@ export function drawEmptyChart(canvas, message) {
 
 // ─── Tooltip ───
 
-export function setupTooltip(canvas, formatLabel) {
+function setupTooltip(canvas, formatLabel) {
   let stickyTooltip = null;
   let stickyDismiss = null;
 
@@ -367,7 +366,7 @@ function filterHistoryToSelected(history, selectedNames) {
 
 // ─── Build datasets ───
 
-export function buildDatasets(history, colorMap, labelFn) {
+function buildDatasets(history, colorMap, labelFn) {
   const players = Object.keys(history.players || {});
   const xKeys = history.dates || history.rounds || [];
 
@@ -685,7 +684,7 @@ function buildChartSection({ container, title, metaText, controls, canvasHeight 
   const canvas = document.createElement('canvas');
   canvas.className = 'chart-canvas';
   canvas.style.width = '100%';
-  canvas.style.height = `${canvasHeight / 15}rem`;
+  canvas.style.height = `${canvasHeight}px`;
   box.appendChild(canvas);
   body.appendChild(box);
 
@@ -739,21 +738,6 @@ function getLatestTournamentDateForSelection(allMatches, selectedNames = []) {
 }
 
 // ─── Main Render ───
-
-function renderRankingTable(summary) {
-  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const rows = (summary || [])
-    .filter(p => p && p.name && Number.isFinite(Number(p.elo)))
-    .map(p => ({ name: p.name, elo: Number(p.elo), delta: p.previousElo != null ? Number(p.elo) - Number(p.previousElo) : null }))
-    .sort((a, b) => b.elo - a.elo);
-  if (!rows.length) return '<p class="text-sm text-secondary" style="padding:var(--space-md)">No ranking data</p>';
-  return `<div class="data-grid"><div class="data-grid-scroll" style="max-height:calc(100vh - 420px);min-height:240px"><table>
-    <thead><tr><th class="text-right">#</th><th>Player</th><th class="text-right">ELO</th><th class="text-right">Δ</th></tr></thead>
-    <tbody>${rows.map((r, i) => {
-      const d = r.delta == null || Math.round(r.delta) === 0 ? '' : `<span class="${r.delta > 0 ? 'text-success' : 'text-danger'}">${r.delta > 0 ? '+' : ''}${Math.round(r.delta)}</span>`;
-      return `<tr><td class="text-right">${i + 1}</td><td><a href="#/players?p=${encodeURIComponent(r.name)}">${esc(r.name)}</a></td><td class="text-right">${Math.round(r.elo)}</td><td class="text-right">${d}</td></tr>`;
-    }).join('')}</tbody></table></div></div>`;
-}
 
 export function renderEloCharts(container, params = {}) {
   container.innerHTML = '';
@@ -905,27 +889,10 @@ export function renderEloCharts(container, params = {}) {
     }
 
     // ── Combined row: cache toggle chips (+ Add lives in the page header) ──
-    content.classList.add('elo-desktop');
-    const chartsCol = document.createElement('section');
-    chartsCol.className = 'elo-main';
-    const sideCol = document.createElement('aside');
-    sideCol.className = 'elo-side';
-    content.appendChild(chartsCol);
-    content.appendChild(sideCol);
-
-    const pickerPanel = document.createElement('div');
-    pickerPanel.className = 'panel';
-    pickerPanel.innerHTML = '<div class="panel-header"><span class="panel-title">Members</span><span class="panel-subtitle">toggle lines</span></div>';
     const sharedPickerEl = document.createElement('div');
-    sharedPickerEl.className = 'elo-member-picker elo-cache-picker panel-body';
-    pickerPanel.appendChild(sharedPickerEl);
-    sideCol.appendChild(pickerPanel);
-
-    const moversPanel = document.createElement('div');
-    moversPanel.className = 'panel';
-    moversPanel.innerHTML = `<div class="panel-header"><span class="panel-title">Ranking</span><span class="panel-subtitle">Δ = latest tournament</span></div>
-      <div class="panel-body flush">${renderRankingTable(playersSummary)}</div>`;
-    sideCol.appendChild(moversPanel);
+    sharedPickerEl.className = 'elo-member-picker elo-cache-picker';
+    sharedPickerEl.style.cssText = 'padding:var(--space-sm) var(--space-md);';
+    content.appendChild(sharedPickerEl);
 
     function toggleMember(name) {
       if (selectedMembers.has(name)) {
@@ -1086,11 +1053,11 @@ export function renderEloCharts(container, params = {}) {
     // ═══════════════════════════════════════════
 
     const { canvas: tCanvas, setMetaText: setTournamentMeta } = buildChartSection({
-      container: chartsCol,
+      container: content,
       title: 'Latest Tournament',
       metaText: '',
       controls: null,
-      canvasHeight: 320,
+      canvasHeight: 220,
       storageKey: 'tournament',
     });
 
@@ -1148,10 +1115,10 @@ export function renderEloCharts(container, params = {}) {
     // ═══════════════════════════════════════════
 
     const { canvas: hCanvas } = buildChartSection({
-      container: chartsCol,
+      container: content,
       title: 'ELO History',
       controls: historyControlsWrap,
-      canvasHeight: 460,
+      canvasHeight: 260,
       storageKey: 'history',
     });
 

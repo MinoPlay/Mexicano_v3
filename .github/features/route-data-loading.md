@@ -58,8 +58,8 @@ Resource loaders, each cached in memory (`supabase_res_<key>`) with in-flight de
 ## Rules
 - Navigation (`hashchange`) runs the route loader (`js/services/route-loader.js`); the page
   re-renders once only if new data arrived **and** the user is still on that route.
-- While any route load is in flight, `body.app-loading` shows a global loader (top progress bar +
-  "Loading data…" pill, markup in `index.html`). The class is set in static HTML so the loader is
+- In the desktop UI, while any route load is in flight, `body.app-loading` shows a global loader (top progress bar +
+  "Loading data…" pill, markup in `desktop/index.html`). The class is set in static HTML so the loader is
   visible from first paint, and is cleared when the last overlapping load finishes (success or
   failure) or when startup completes without a backend pull.
 - Returning users (config + session + role) start the route load at app start, in parallel

@@ -15,7 +15,7 @@ export function getOnboardingStep(now = Date.now()) {
 }
 
 export async function ensurePublicConfig() {
-  const response = await fetch('./data/supabase-config.json', { cache: 'no-store' });
+  const response = await fetch(new URL('../../data/supabase-config.json', import.meta.url).href, { cache: 'no-store' });
   if (!response.ok) throw new Error('Supabase project configuration could not be loaded');
   const config = await response.json();
   if (!config?.url || !config?.anonKey) {

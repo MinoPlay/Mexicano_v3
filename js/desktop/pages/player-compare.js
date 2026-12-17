@@ -2,8 +2,8 @@
  * Player compare (/players/compare?p=a,b,c): KPI table side by side,
  * overlaid ELO history and pairwise head-to-head.
  */
-import { Store } from '../store.js';
-import { buildPlayerRows, buildHeadToHead, buildPlayerDetail } from '../services/player-insights.js';
+import { Store } from '../../store.js';
+import { buildPlayerRows, buildHeadToHead, buildPlayerDetail } from '../../services/player-insights.js';
 import { createLineChart, paletteColor } from '../components/chart.js';
 import { formatShortDate, formStripHtml } from './players.js';
 

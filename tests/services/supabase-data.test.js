@@ -12,6 +12,7 @@ describe('Supabase domain hydration', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it('hydrates existing Store shapes from normalized relational rows', () => {
@@ -138,6 +139,7 @@ describe('Supabase domain hydration', () => {
   });
 
   it('keeps inactive historical players in matches but excludes them from members', () => {
+    vi.stubGlobal('location', { pathname: '/desktop/' });
     supabase.hydrateSupabaseDataset({
       players: [
         { id: 'p1', name: 'Active A', active: true },

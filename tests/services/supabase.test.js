@@ -327,6 +327,9 @@ describe('Supabase browser access', () => {
 
   it('captures a magic-link callback session before hash routing', async () => {
     const supabase = await loadSupabaseModule();
+    Store.setSupabaseSession({ access_token: 'old-token', refresh_token: 'old-refresh' });
+    Store.setAccessGrant({ role: 'admin', expires_at: '2099-01-01' });
+    Store.setCurrentPlayerId('old-player');
     window.history.replaceState(
       null,
       '',
@@ -342,6 +345,8 @@ describe('Supabase browser access', () => {
       refresh_token: 'magic-refresh',
       token_type: 'bearer',
     }));
+    expect(Store.getAccessRole()).toBe('');
+    expect(Store.getCurrentPlayerId()).toBeNull();
     expect(window.location.hash).toBe('#/');
   });
 });

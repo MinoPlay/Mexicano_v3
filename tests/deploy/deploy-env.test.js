@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   getDeployId, slugifyBranch, nsPrefix, getCacheName, isOwnCache, installStorageNamespace,
 } from '../../js/deploy-env.js';
+import * as deploy from '../../js/deploy-env.js';
 import { shouldHandleRequest } from '../../js/sw-fetch.js';
 
 describe('getDeployId', () => {
@@ -103,6 +104,65 @@ describe('shouldHandleRequest scope isolation', () => {
   });
   it('main SW handles main requests', () => {
     expect(shouldHandleRequest(req('https://o/Mexicano_v3/js/app.js'), 'https://o', '/Mexicano_v3/')).toBe(true);
+  });
+
+  it('distinguishes production desktop, a preview named desktop and its desktop UI', () => {
+    const root = '/Mexicano_v3/';
+    const preview = `${root}preview/desktop/`;
+    const desktop = `${root}desktop/`;
+    expect([
+      shouldHandleRequest(req(`https://o${desktop}js/app.js`), 'https://o', `${root}sw.js`),
+      shouldHandleRequest(req(`https://o${desktop}js/app.js`), 'https://o', `${desktop}sw.js`),
+      shouldHandleRequest(req(`https://o${preview}desktop/js/app.js`), 'https://o', `${preview}sw.js`),
+      shouldHandleRequest(req(`https://o${preview}js/app.js`), 'https://o', `${desktop}sw.js`),
+    ]).toEqual([false, true, false, false]);
+    expect(getCacheName(145, '', true)).toBe('mexicano-ui:desktop-v145');
+    expect(getCacheName(145, 'desktop')).toBe('mexicano-desktop-v145');
+    expect(isOwnCache('mexicano-ui:desktop-v144', '', true)).toBe(true);
+    expect(isOwnCache('mexicano-desktop-v144', '', true)).toBe(false);
+  });
+
+  it('lets the desktop worker use shared files but never the other app shell or preview assets', () => {
+    const scope = '/Mexicano_v3/desktop/sw.js';
+    const canCache = (path, mode) => shouldHandleRequest(
+      { method: 'GET', url: `https://o/Mexicano_v3/${path}`, mode }, 'https://o', scope,
+    );
+    expect(canCache('js/app.js', 'cors')).toBe(true);
+    expect(canCache('css/variables.css', 'no-cors')).toBe(true);
+    expect(canCache('index.html', 'navigate')).toBe(false);
+    expect(canCache('js/app.js', 'navigate')).toBe(false);
+    expect(canCache('preview/other/js/app.js', 'cors')).toBe(false);
+  });
+});
+
+describe('UI pairing', () => {
+  it('shares local auth within the deployment but does not enumerate, clear or share local UI preferences', () => {
+    const local = new FakeStorage();
+    const session = new FakeStorage();
+    local.setItem('preview-desktop:mexicano_supabase_session', 'login');
+    local.setItem('preview-desktop:mexicano_theme', 'dark');
+    const uninstall = installStorageNamespace(FakeStorage.prototype, 'desktop', { desktop: true, local });
+    try {
+      expect(local.getItem('mexicano_supabase_session')).toBe('login');
+      expect(local.getItem('mexicano_theme')).toBeNull();
+      expect(session.getItem('mexicano_supabase_session')).toBeNull();
+      local.setItem('mexicano_theme', 'light');
+      expect(local.length).toBe(1);
+      expect(local.key(0)).toBe('mexicano_theme');
+      local.clear();
+      expect(local.getItem('mexicano_supabase_session')).toBe('login');
+      local.removeItem('mexicano_supabase_session');
+    } finally {
+      uninstall();
+    }
+    expect(local.getItem('preview-desktop:mexicano_supabase_session')).toBeNull();
+    expect(local.getItem('preview-desktop:mexicano_theme')).toBe('dark');
+  });
+
+  it('links to the paired home in the same deployment, without copying callbacks or routes', () => {
+    expect(deploy.pairedUiHome('/Mexicano_v3/preview/desktop/index.html')).toBe('/Mexicano_v3/preview/desktop/desktop/');
+    expect(deploy.pairedUiHome('/Mexicano_v3/preview/desktop/desktop/index.html')).toBe('/Mexicano_v3/preview/desktop/');
+    expect(deploy.pairedUiHome('/')).toBe('/desktop/');
   });
 });
 

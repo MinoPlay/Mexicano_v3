@@ -5,9 +5,9 @@
  * worker context: both expose a global `indexedDB`.
  */
 
-import { currentDeployId, nsPrefix } from '../deploy-env.js';
+import { currentDeployId, isDesktopPath, uiPrefix } from '../deploy-env.js';
 
-const DB_NAME = nsPrefix(currentDeployId()) + 'mexicano-notifications';
+const DB_NAME = uiPrefix(currentDeployId(), isDesktopPath(globalThis.location?.pathname)) + 'mexicano-notifications';
 const DB_VERSION = 1;
 const STORE_NAME = 'notifications';
 export const MAX_HISTORY = 30;

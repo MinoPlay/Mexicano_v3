@@ -1,7 +1,7 @@
 # Tournament — Matches Panel (all rounds)
 
 ## Summary
-The Matches panel on `#/tournament/:date` (`js/pages/tournament.js`, `renderMatchesTab`) shows
+The Matches panel on `#/tournament/:date` (`js/desktop/pages/tournament.js`, `renderMatchesTab`) shows
 **every round at once** instead of one round at a time. Controls in the panel header choose the
 round order and filter by player. Each match is a compact **one-line** row; all rows share one
 grid that fills the panel width.
@@ -124,13 +124,13 @@ round 3 `18-7` and one unscored match.
 - Non-admin default => one `.round-list` whose children are `Round 1, Round 2, Round 3`.
 - Admin => `Round 1, Round 2, Round 3, actions`; after **Last round first** =>
   `Round 3, actions, Round 2, Round 1`. The edit warning is outside `.round-list`.
-- `css/desktop.css` => `.tournament-desktop .round-list` has `display: grid` and columns exactly
+- `desktop/css/desktop.css` => `.tournament-desktop .round-list` has `display: grid` and columns exactly
   `max-content max-content minmax(0, auto) max-content minmax(0, auto)`;
   `.tournament-desktop .round-list > *` has `grid-column: 1 / -1`.
 - `.round-section`, `.round-matches`, `.round-matches .match-card` each have `display: grid` +
   `grid-template-columns: subgrid` and no `width`/`flex` sizing; `.round-label` is
   `grid-column: 1`, `.round-matches` `grid-column: 2 / -1`, card `grid-column: 1 / -1`.
-  No `42rem` and no `.round-header` rule left in `css/desktop.css`.
+  No `42rem` and no `.round-header` rule left in `desktop/css/desktop.css`.
 
 ### Round label on the left
 - Default render (3 rounds x 2 courts) => 3 `.round-section`, each with exactly 1 `.round-title`;
@@ -139,7 +139,7 @@ round 3 `18-7` and one unscored match.
 - A 1-round tournament => 1 section, label `Round 1` left of its 2 cards.
 - Player filter on `Dave` => still 1 label per visible round (`Round 1, Round 2, Round 3`), each
   next to its single card.
-- No `.tournament-desktop .round-header` rule in `css/desktop.css` (see "One shared grid").
+- No `.tournament-desktop .round-header` rule in `desktop/css/desktop.css` (see "One shared grid").
 
 ### One-line cards
 - Non-admin, default => token sequence of the 1st card (round 1, court 1) =

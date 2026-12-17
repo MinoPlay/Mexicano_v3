@@ -9,6 +9,8 @@ description: >
 # Doodle tab
 
 ## Purpose
+
+This reference describes the desktop variant. The current UI at the site root keeps its existing renderer and navigation.
 The Doodle tab is the month-by-month scheduling page at `#/doodle`. It lets the current user mark playable dates, inspect overall availability, view monthly participation, and review recent availability changes.
 
 The desktop layout is two columns in a `dash-grid`: left `span-4` for My availability and Recent Changes, right `span-8` for Overall availability and Player Overview. Overall availability and Player Overview are both open by default.
@@ -66,7 +68,7 @@ Route/month loading:
 - It also calls `pullMonthlyOverview(ym)` so Player Overview can refresh for the selected month.
 
 ## Key Files & Symbols
-- `js/pages/doodle.js` — exports `renderDoodle`; defines `DoodleEditSession`, `buildEloMap`, `formatDay`, `renderNav`, `renderUserCalendar`, `renderMatrix`, `renderPlayerOverview`, `renderChangelog`, save bar, unsaved-change modal, and route-blocking cleanup.
+- `js/desktop/pages/doodle.js` — exports `renderDoodle`; defines `DoodleEditSession`, `buildEloMap`, `formatDay`, `renderNav`, `renderUserCalendar`, `renderMatrix`, `renderPlayerOverview`, `renderChangelog`, save bar, unsaved-change modal, and route-blocking cleanup.
 - `js/services/doodle.js` — `getAllDatesInMonth`, `getDoodle`, `saveDoodle`, `deleteDoodle`, `logDoodleChange`, and `getChangelog`.
 - `js/services/attendance.js` — `buildMonthParticipation` for Player Overview.
 - `js/services/backend.js` — `pullDoodleMonth`, `pushDoodleNow`, `cancelPendingSync`, `clearSessionTTL`, and `pullMonthlyOverview`.
@@ -74,8 +76,8 @@ Route/month loading:
 - `js/services/elo.js` — `calculateAllEloRankings` fallback for availability sorting.
 - `js/store.js` — current user, administrator role, members, doodle data/changelog, players summary, monthly overview, matches, manual attendance, and Supabase config.
 - `js/state.js` — `State.emit('doodle-changed')`, `State.on('doodle-changed')`, and `State.addRouteBlocker`.
-- `js/app.js` — registers `/doodle`.
-- `css/desktop.css` — `doodle-desktop`, `dash-grid`, `span-4`, `span-8`, `stack`, and panel styles.
+- `js/desktop/ui.js` — registers `/doodle`.
+- `desktop/css/desktop.css` — `doodle-desktop`, `dash-grid`, `span-4`, `span-8`, `stack`, and panel styles.
 
 ## Data
 Monthly doodle availability is stored under `doodle_<YYYY-MM>` and shaped as:
@@ -108,4 +110,4 @@ There are no route-level sub-tabs. Sections are:
 - `.github/features/desktop-ui.md` — Doodle two-column desktop layout.
 
 ## Update Protocol
-Update this skill whenever `js/pages/doodle.js` scheduling logic, desktop sections, alerts, data shape, dirty-state handling, or routing changes, or when the linked feature MDs change.
+Update this skill whenever `js/desktop/pages/doodle.js` scheduling logic, desktop sections, alerts, data shape, dirty-state handling, or routing changes, or when the linked feature MDs change.

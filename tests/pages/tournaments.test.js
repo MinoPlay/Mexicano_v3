@@ -21,7 +21,7 @@ vi.mock('../../js/services/backend.js', () => ({
   loadTournamentResults,
 }));
 
-import { renderTournaments } from '../../js/pages/tournaments.js';
+import { renderTournaments } from '../../js/desktop/pages/tournaments.js';
 
 describe('tournaments year results', () => {
   beforeEach(() => {

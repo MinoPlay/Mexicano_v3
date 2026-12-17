@@ -1,7 +1,7 @@
 // Version lives in sw.js (single source of truth). Re-export for app use.
 // Bump APP_VERSION by +1 each release in sw.js.
 import { APP_VERSION } from '../sw.js';
-import { currentDeployId, isOwnCache } from './deploy-env.js';
+import { currentDeployId, isDesktopPath, isOwnCache } from './deploy-env.js';
 
 export { APP_VERSION };
 
@@ -19,7 +19,8 @@ export async function refreshApp() {
     if (typeof caches !== 'undefined') {
       const keys = await caches.keys();
       const id = currentDeployId();
-      await Promise.all(keys.filter(k => isOwnCache(k, id)).map(k => caches.delete(k)));
+      const desktop = isDesktopPath(location.pathname);
+      await Promise.all(keys.filter(k => isOwnCache(k, id, desktop)).map(k => caches.delete(k)));
     }
   } finally {
     if (typeof location !== 'undefined') location.reload();

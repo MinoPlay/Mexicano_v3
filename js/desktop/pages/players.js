@@ -2,8 +2,8 @@
  * Players hub (/players): master-detail. Left = every player with rich columns,
  * right = full inline profile of the selected player. Desktop only.
  */
-import { Store } from '../store.js';
-import { buildPlayerRows, buildPlayerDetail } from '../services/player-insights.js';
+import { Store } from '../../store.js';
+import { buildPlayerRows, buildPlayerDetail } from '../../services/player-insights.js';
 import { createDataGrid } from '../components/data-grid.js';
 import { createLineChart, sparklineSvg } from '../components/chart.js';
 

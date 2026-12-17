@@ -1,4 +1,4 @@
-import { getDeployId } from './deploy-env.js';
+import { getDeployId, isDesktopPath } from './deploy-env.js';
 
 // Network-first fetch strategy for the service worker.
 //
@@ -16,7 +16,16 @@ export function networkFirst(request, { fetch, caches, cacheName, offlineFallbac
       caches.open(cacheName).then(cache => cache.put(request, copy)).catch(() => {});
       return res;
     })
-    .catch(() => caches.match(request).then(cached => cached || caches.match(offlineFallback)));
+    .catch(async (error) => {
+      const cache = await caches.open(cacheName);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      if (request.mode === 'navigate') {
+        const shell = await cache.match(offlineFallback);
+        if (shell) return shell;
+      }
+      throw error;
+    });
 }
 
 // Decide whether the service worker should apply its cache strategy to a
@@ -27,13 +36,21 @@ export function networkFirst(request, { fetch, caches, cacheName, offlineFallbac
 //     re-fetching them inside the SW drops the signal, so a stalled request
 //     hangs forever (the mobile-PWA "End Tournament hangs on finalize" bug);
 //   • caching auth'd, one-off API responses is wrong and can serve stale data.
-// When `scopePath` is given, requests belonging to a different deploy (main vs
-// /preview/<slug>/) are skipped — the main SW's scope also covers previews.
+// The parent scope covers previews and desktop, but must not serve their files.
 export function shouldHandleRequest(request, selfOrigin, scopePath) {
   if (!request || request.method !== 'GET') return false;
   let url;
   try { url = new URL(request.url); } catch { return false; }
   if (url.origin !== selfOrigin) return false;
-  if (scopePath !== undefined && getDeployId(url.pathname) !== getDeployId(scopePath)) return false;
-  return true;
+  if (scopePath === undefined) return true;
+  if (getDeployId(url.pathname) !== getDeployId(scopePath)) return false;
+  const desktop = isDesktopPath(scopePath);
+  if (isDesktopPath(url.pathname) === desktop) return true;
+  if (!desktop || request.mode === 'navigate') return false;
+
+  // The desktop worker may cache its own copy of this deployment's shared assets.
+  const sharedRoot = new URL('../', new URL(scopePath, selfOrigin)).pathname;
+  if (!url.pathname.startsWith(sharedRoot)) return false;
+  const relativePath = url.pathname.slice(sharedRoot.length);
+  return /^(?:(?:js|css|assets|data)\/|sw\.js$)/.test(relativePath);
 }

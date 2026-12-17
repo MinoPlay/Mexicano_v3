@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 vi.stubGlobal('localStorage', { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 });
-import { pickActivePlayers } from '../../js/components/pair-heatmap.js';
+import { pickActivePlayers } from '../../js/desktop/components/pair-heatmap.js';
 
 describe('pickActivePlayers', () => {
   it('orders by attendance, then games, then name; limits to n', () => {

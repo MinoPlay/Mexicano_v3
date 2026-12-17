@@ -1,7 +1,7 @@
 # Home Page — Current Month Table
 
 ## Summary
-The home page shows Latest Tournament and Current Month tables side by side, with each table's ELO movers directly below it. On narrow screens the two table-and-movers pairs stack.
+The desktop home page shows Latest Tournament and Current Month tables side by side, with each table's ELO movers directly below it. On narrow screens the two table-and-movers pairs stack. The current UI keeps its existing layout and does not request month-start ELO.
 
 ---
 
@@ -54,6 +54,6 @@ Same columns as the statistics page monthly view.
 
 ## File References
 
-- **Page logic**: `js/pages/home.js` — `renderCurrentMonthTable()` function
+- **Page logic**: `js/pages/home.js` (current) and `js/desktop/pages/home.js` (desktop) — `renderCurrentMonthTable()`
 - **Data fetch**: `js/services/supabase.js` — Home route hydration and month-start ELO through `pullForRoute('#/')`
 - **Store**: `js/store.js` — `getMonthlyOverview(yearMonth)`

@@ -5,7 +5,9 @@ Test different setups in parallel without breaking main. Every branch live at ow
 
 ## URLs
 - `main` → `https://minoplay.github.io/Mexicano_v3/`
+- desktop from the same `main` revision → `https://minoplay.github.io/Mexicano_v3/desktop/`
 - any other branch → `https://minoplay.github.io/Mexicano_v3/preview/<slug>/`
+- branches with both UIs also publish `/preview/<slug>/desktop/`; older branches keep their existing preview only.
 - index of all previews → `https://minoplay.github.io/Mexicano_v3/preview/`
 - `<slug>` = branch name lowercased, every char outside `[a-z0-9-]` → `-`
   (e.g. `feature/limits` → `feature-limits`).
@@ -14,6 +16,7 @@ Test different setups in parallel without breaking main. Every branch live at ow
 - Triggers: `push` (all branches), `delete` (branch), `workflow_dispatch`.
 - Each run rebuilds the WHOLE site from every remote branch (`git archive`) → deleted
   branch disappears on next run (auto cleanup). `concurrency: pages`, cancel in progress.
+- Both UI entry points are already in the archived tree. `desktop/index.html` loads shared assets from its parent deployment. This works even when an older branch runs the Pages workflow.
 - Dev-only files stripped: `node_modules`, `tests`, `docs`, `.github`, `.agents`, `scripts`, `package*.json`, etc.
 - One-time repo setup:
   - Pages source = **GitHub Actions**:
@@ -28,6 +31,7 @@ Deploy id from URL path (`js/deploy-env.js`):
 
 Rules:
 - **Main unchanged**: all keys, DB names, cache names identical to before (no migration).
+- **Desktop**: separate preference namespace and worker/cache scope, shared Supabase login only within its deployment. A preview named `desktop` is still a preview, not production desktop.
 - **localStorage + sessionStorage**: in a preview `installStorageNamespace` patches
   `Storage.prototype` so every key is transparently prefixed with `preview-<slug>:`;
   `length`/`key(i)`/`clear()` only see/touch own-namespace keys. Installed as the very first
@@ -39,8 +43,8 @@ Rules:
   `mexicano-<slug>-v<N>` (preview). `isOwnCache(name, id)` — SW `activate` and
   `refreshApp()` delete only own-family caches (main never wipes preview caches, and v.v.).
 - **SW scope**: main SW scope `/Mexicano_v3/` also covers `/preview/*` → main SW must NOT
-  handle requests under `/preview/` (`shouldHandleRequest(req, origin, scopePath)`).
-- Push subscription is per SW registration → per deploy automatically.
+  handle requests under `/preview/` or `/desktop/` (`shouldHandleRequest(req, origin, scopePath)`). Offline lookups are limited to the worker's own cache.
+- Push is managed from the default UI of each deployment, not its desktop alternative.
 - Notification permission / cookies stay shared (origin-level) — accepted.
 
 ## Backend

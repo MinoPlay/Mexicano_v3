@@ -8,9 +8,11 @@ description: >
 # ELO Charts tab
 
 ## Purpose
+
+This reference describes the desktop variant. The current UI at the site root keeps its existing renderer and navigation.
 The ELO Charts tab renders player ELO movement for route `/elo-charts` with nav label "ELO Charts". The desktop page has two columns: chart content on the left and a side panel on the right with the Members picker and Ranking table.
 
-`renderEloCharts(container, params = {})` in `js/pages/elo-charts.js` builds the page imperatively, including chart sections, member cache controls, delta-label toggles, date filters, and side-panel ranking.
+`renderEloCharts(container, params = {})` in `js/desktop/pages/elo-charts.js` builds the page imperatively, including chart sections, member cache controls, delta-label toggles, date filters, and side-panel ranking.
 
 ## Rules / Logic
 ELO math lives in `js/services/elo.js`: `K = 32`, initial ELO is `1000`, expected score uses the opposing team's combined ELO, and match updates process the four players sequentially.
@@ -47,14 +49,14 @@ Empty states:
 - Empty selected history shows "No ELO history data for selected player(s). Generate history in Settings."
 
 ## Key Files & Symbols
-- `js/pages/elo-charts.js` — exports `renderEloCharts`, `ELO_ENTRY_COLORS`, `colorForEntryIndex`, `buildEntryColorMap`, `drawLineChart`, `drawEmptyChart`, `setupTooltip`, `buildDatasets`, `updateEloCache`, `removeFromEloCache`, and `filterMemberSuggestions`; local helpers include `renderRankingTable`, `renderMemberPicker`, `mergePlayerHistoryFiles`, `eloHistoryForPeriod`, and `eloHistoryForDateRange`.
+- `js/desktop/pages/elo-charts.js` — exports `renderEloCharts`, `ELO_ENTRY_COLORS`, `colorForEntryIndex`, `buildEntryColorMap`, `drawLineChart`, `drawEmptyChart`, `setupTooltip`, `buildDatasets`, `updateEloCache`, `removeFromEloCache`, and `filterMemberSuggestions`; local helpers include `renderRankingTable`, `renderMemberPicker`, `mergePlayerHistoryFiles`, `eloHistoryForPeriod`, and `eloHistoryForDateRange`.
 - `js/services/elo.js` — `calculateCombinedOpponentElo`, `calculateExpectedScore`, `calculateClassicElo`, `processMatchElo`, `getEloHistoryForLatestTournament`, `getEloHistoryForPeriod`, and `getEloHistoryForDateRange`.
 - `js/services/backend.js` — `pullEloHistoryForPlayerIds`, `getCachedEloHistoryForPlayerIds`, and route-scoped `pullForRoute('#/elo-charts')`.
 - `js/services/members.js` — `getMembers`.
 - `js/store.js` — matches, players summary, current user, and Supabase config.
-- `js/components/chart.js` — shared helpers exist (`createLineChart`, `paletteColor`, etc.), but this page's main canvases use local drawing.
-- `js/app.js` — registers `/elo-charts`.
-- `css/desktop.css` — `elo-desktop`, `elo-main`, `elo-side`, `panel`, and taller chart layout.
+- `js/desktop/components/chart.js` — shared helpers exist (`createLineChart`, `paletteColor`, etc.), but this page's main canvases use local drawing.
+- `js/desktop/ui.js` — registers `/elo-charts`.
+- `desktop/css/desktop.css` — `elo-desktop`, `elo-main`, `elo-side`, `panel`, and taller chart layout.
 
 ## Data
 Route load for ELO Charts hydrates the latest completed day's matches and player summary. Per-player history is loaded separately for selected player IDs.
@@ -98,4 +100,4 @@ There are no sub-tabs. Sections are:
 - `.github/features/tournament-elo-progression.md` — Tournament page ELO Progression panel that reuses this page's exported chart helpers.
 
 ## Update Protocol
-Update this skill whenever `js/pages/elo-charts.js` layout, selection, chart rendering, filters, ranking table, data shape, or route hydration changes, or when the linked feature MDs change.
+Update this skill whenever `js/desktop/pages/elo-charts.js` layout, selection, chart rendering, filters, ranking table, data shape, or route hydration changes, or when the linked feature MDs change.

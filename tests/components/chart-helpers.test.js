@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { niceTicks, linearScale, heatColor, sparklineSvg } from '../../js/components/chart.js';
+import { niceTicks, linearScale, heatColor, sparklineSvg } from '../../js/desktop/components/chart.js';
 
 describe('chart niceTicks', () => {
   it('0..100 in 5 steps', () => {

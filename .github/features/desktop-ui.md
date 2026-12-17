@@ -1,8 +1,8 @@
-# Feature: Desktop UI (branch `feature/desktop-ui`)
+# Feature: Desktop UI
 
-Desktop-only redesign. Branched from `feature/supabase-refresh-optimization`.
-Preview: `https://minoplay.github.io/Mexicano_v3/preview/feature-desktop-ui/`.
-Mobile layout NOT supported on this branch.
+`/Mexicano_v3/desktop/` hosts the desktop redesign. The existing UI remains at `/Mexicano_v3/` and is still the default, including on desktop browsers. Each UI links to the other's home without carrying route or login parameters.
+
+Both UIs ship from the same commit, use the same Supabase production data and share the browser session. Desktop layout preferences and offline caches do not affect the current UI. Browser push is managed in the current UI only. Development previews keep their own data configuration and sessions.
 
 ## Truth
 - Target viewport = the actual device width. The shell and controls must stay inside the
@@ -12,12 +12,12 @@ Mobile layout NOT supported on this branch.
 - Services (`js/services/*`) reused. New pure view-model logic lives in
   `js/services/player-insights.js`, `js/components/data-grid.js` (sort/filter helpers),
   `js/components/chart.js` (scale/tick/color helpers). All TDD'd.
-- Desktop layer = `css/desktop.css`, loaded LAST in `index.html`. Overrides mobile rules
+- Desktop layer = `desktop/css/desktop.css`, loaded LAST by `desktop/index.html`. Overrides mobile rules
   (bottom nav, 480px width, bottom sheets, FAB position).
 
 ## Shell
 - `#app` = CSS grid `[sidebar | main]`.
-- `renderNav()` returns `<nav class="side-nav">`: brand, `.nav-item` links (icon + label),
+- Desktop `renderNav()` in `js/desktop/components/nav.js` returns `<nav class="side-nav">`: brand, `.nav-item` links (icon + label),
   collapse button (`.side-nav-collapse`, state in localStorage `mexicano_sidebar_collapsed`).
   Logs item admin-gated as before.
 - Page header (`.page-header`) = sticky top bar inside main column.
@@ -47,7 +47,7 @@ Mobile layout NOT supported on this branch.
 - `.heatmap` — matrix table, cell background by value.
 
 ## Components
-### data-grid (`js/components/data-grid.js`)
+### data-grid (`js/desktop/components/data-grid.js`)
 - `sortRows(rows, key, dir)` — numbers numeric, strings `localeCompare`,
   `null/undefined/NaN` ALWAYS last regardless of dir. Stable.
 - `filterRows(rows, query, keys)` — case-insensitive substring on any of `keys`; empty query → all.
@@ -57,7 +57,7 @@ Mobile layout NOT supported on this branch.
   → `{ el, setRows, setSelected }`. Column: `{ key, label, type:'num'|'str', format(v,row),
   html(v,row), align, width, title, defaultDir }`.
 
-### chart (`js/components/chart.js`)
+### chart (`js/desktop/components/chart.js`)
 - `niceTicks(min, max, count=5)` → ascending "nice" tick values (1/2/5 × 10^n step) covering [min,max].
 - `linearScale([d0,d1],[r0,r1])` → fn; degenerate domain maps to midpoint of range.
 - `heatColor(value, {min=0, mid=50, max=100})` → `rgba()` red(<mid) → transparent(mid) → green(>mid);
@@ -92,7 +92,7 @@ Zero-zero matches (0-0) ignored everywhere (same as statistics service).
 - `eloMovers(matches, { date })` → `{ date, rows:[{name, before, after, delta}] }` for tournament `date`
   (default latest), sorted delta desc.
 
-### pair-heatmap (`js/components/pair-heatmap.js`)
+### pair-heatmap (`js/desktop/components/pair-heatmap.js`)
 - `pickActivePlayers(rows, n=20)` → names sorted attendance desc, games desc, name asc; first `n`.
 - `renderPairHeatmap(panelBody)` — partner/opponent toggle + Top N select, cells coloured by `heatColor(winRate)`.
   Needs full history: when Supabase configured and matches not fully loaded shows "Load full history"
@@ -143,6 +143,9 @@ Zero-zero matches (0-0) ignored everywhere (same as statistics service).
 - **Logs** — out of scope, inherits shell styling only.
 
 ## Acceptance (input => expected)
+- `/Mexicano_v3/#/tournaments` → current layout and bottom navigation; `/Mexicano_v3/desktop/#/players` → desktop Players and sidebar.
+- A desktop theme change → current UI theme unchanged; a sign-in or sign-out in either UI → reflected in both.
+- Refresh the desktop app → desktop cache cleared; current and preview caches retained.
 - `sortRows([{a:2},{a:null},{a:1}],'a','asc')` → a: `1,2,null`; `'desc'` → `2,1,null`.
 - `filterRows([{n:'Mino'},{n:'Kikke'}],'MI',['n'])` → `[{n:'Mino'}]`.
 - `nextSortState({key:'elo',dir:'desc'},'elo')` → `{key:'elo',dir:'asc'}`.

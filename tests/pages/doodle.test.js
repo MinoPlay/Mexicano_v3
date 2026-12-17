@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Cache } from '../../js/cache.js';
 import { State } from '../../js/state.js';
 import { Store } from '../../js/store.js';
-import { renderDoodle } from '../../js/pages/doodle.js';
+import { renderDoodle } from '../../js/desktop/pages/doodle.js';
 import { getDoodle } from '../../js/services/doodle.js';
 import * as backend from '../../js/services/backend.js';
 import * as supabase from '../../js/services/supabase.js';
@@ -87,7 +87,8 @@ describe('Doodle editing permissions and staged changes', () => {
     ['admin', '2026-11-10T12:00:00Z', [true, false, false]],
   ])('exposes edit permissions for role %s with expiry %s', (role, expires_at, expected) => {
     Store.setAccessGrant({ role, expires_at });
-    expect(getDoodle(2026, 11).map(entry => entry.allowEdit)).toEqual(expected);
+    expect(getDoodle(2026, 11, { allowAdminEdit: true }).map(entry => entry.allowEdit)).toEqual(expected);
+    expect(getDoodle(2026, 11).map(entry => entry.allowEdit)).toEqual([true, false, false]);
   });
 
   it('lets admins remove another player\'s last selection without hiding their row', async () => {

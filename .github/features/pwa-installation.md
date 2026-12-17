@@ -18,10 +18,10 @@ The Settings page shows install status only:
 - Otherwise: show informational text pointing to browser menu
 
 ## Service Worker
-Registered in `index.html` inline script (not a module) so it runs on every page load regardless of JS module loading order.
+The current and desktop entry points register their own module service workers from an inline script. The desktop worker reuses the shared implementation with its own scope and cache. Browser push stays on the current worker.
 
 ## Manifest
-`manifest.json` at repo root. Required fields: `name`, `short_name`, `start_url`, `display: standalone`, `icons` (192×192 and 512×512 PNG).
+`manifest.json` at the repo root describes the existing PWA and is unchanged. `desktop/manifest.json` describes Mexicano Desktop and uses `/desktop/` within each deployment as its start URL and scope. Both manifests use their resolved start URL as their implicit ID so each deployed path, including previews, has a distinct install identity.
 
 ## Icons
 `assets/icons/icon-192.png` and `assets/icons/icon-512.png`.

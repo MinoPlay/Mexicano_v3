@@ -37,6 +37,8 @@ pre-approved users.
   `infinity` in `expires_at`; for admin grants that column is only the elevation deadline.
   Expired admin elevation falls back to member access, never to the login screen.
 - Main and preview deployments keep their existing isolated browser storage.
+- The default and desktop UIs within one deployment share the Supabase session, player identity, access grant, and refresh lock. Signing out clears protected offline data in both UIs without resetting their separate UI preferences.
+- Allow the exact production desktop magic-link redirect URL, `https://minoplay.github.io/Mexicano_v3/desktop/`, in Supabase Auth before publishing. Keep the existing root URL and preview redirect policy unchanged.
 
 Supabase's [session contract](https://supabase.com/docs/guides/auth/sessions) allows indefinite
 sessions with rotating refresh tokens. Refresh errors accept both Auth response formats:

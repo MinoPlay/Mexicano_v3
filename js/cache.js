@@ -5,6 +5,8 @@
  * Use this instead of localStorage for anything pulled from Supabase.
  */
 
+import { removeFromBothUis } from './deploy-env.js';
+
 const _data = {};
 
 // Outside the `mexicano_` prefix so Store.purgeNonPersistedKeys() keeps it.
@@ -63,5 +65,10 @@ export const Cache = {
 
   clearSnapshot() {
     try { localStorage.removeItem(OFFLINE_SNAPSHOT_KEY); } catch { /* ignore */ }
+  },
+
+  clearProtectedData() {
+    this.clear();
+    removeFromBothUis(OFFLINE_SNAPSHOT_KEY);
   },
 };

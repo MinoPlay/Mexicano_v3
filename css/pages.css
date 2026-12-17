@@ -1,4 +1,20 @@
-/* ─── Navigation items (sidebar layout in desktop.css) ─── */
+/* ─── Bottom Navigation ─── */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--max-width);
+  background: var(--bg-nav);
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-around;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 100;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
+}
+
 .nav-item {
   display: flex;
   flex-direction: column;
@@ -260,12 +276,6 @@
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
   display: inline-block;
-}
-
-/* Player picked in the Matches filter — easy to spot in each card */
-.match-team-name.is-filtered-player {
-  color: var(--color-primary);
-  font-weight: var(--font-weight-bold);
 }
 
 /* em (not xs) so the badge shrinks together with a name fitted by fitNamesToMaxWidth */

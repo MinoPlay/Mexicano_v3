@@ -8,12 +8,14 @@ description: >
 # Create Tournament tab
 
 ## Purpose
+
+This reference describes the desktop variant. The current UI at the site root keeps its existing renderer and navigation.
 The Create Tournament page is the form behind `#/create-tournament`. It creates a new Mexicano tournament for one date, fixed player count, optional court numbers, optional access code, and optional Telegram suppression.
 
 The desktop UI is a three-panel layout: Setup, Lineup, and Member pool. Users can type names, use datalist suggestions, shift names between slots, or click member-pool chips to add/remove players from the first empty slot.
 
 ## Rules / Logic
-`renderCreateTournament(container, params = {})` in `js/pages/create-tournament.js` owns all creation UI state.
+`renderCreateTournament(container, params = {})` in `js/desktop/pages/create-tournament.js` owns all creation UI state.
 
 - Player count is selected from `PLAYER_COUNTS = [4, 8, 12, 16]`. Selecting a count calls `renderPlayerSlots(count)`, resizes existing names with `resizePlayerNames(names, newCount)`, and enables Start Tournament.
 - `params.names` prepopulates the smallest valid count that fits the provided names, capped at 16. `params.date` prepopulates the date; otherwise `todayStr()` uses today.
@@ -28,16 +30,16 @@ The desktop UI is a three-panel layout: Setup, Lineup, and Member pool. Users ca
 - After day-file confirmation, the page navigates to `#/tournament/<date>`, updates the index through `triggerTournamentIndexEntry(tournament)`, optionally sends `sendTournamentCreatedAlert(tournament)`, sends `sendTournamentCreatedPush(tournament)`, and calls `refreshApp()`.
 
 ## Key Files & Symbols
-- `js/pages/create-tournament.js` — exports `renderCreateTournament` and `resizePlayerNames`; local helpers include `todayStr`, `renderPlayerSlots`, `updateSuggestions`, `renderPool`, `shiftDown`, `shiftUp`, `refreshShiftButtons`, `submitTournament`, `showConfirmDialog`, and `esc`.
+- `js/desktop/pages/create-tournament.js` — exports `renderCreateTournament` and `resizePlayerNames`; local helpers include `todayStr`, `renderPlayerSlots`, `updateSuggestions`, `renderPool`, `shiftDown`, `shiftUp`, `refreshShiftButtons`, `submitTournament`, `showConfirmDialog`, and `esc`.
 - `js/services/tournament.js` — `createTournament`, `startTournament`, `triggerNewTournamentDayFile`, `triggerTournamentIndexEntry`, `getActiveTournament`, `loadTournamentByDate`, `deleteTournament`, and `createRound1Matches`.
 - `js/services/members.js` — `getRecentMembers` supplies recent/member names.
 - `js/store.js` — `Store.getPlayersSummary()` supplies ELO values for the Member pool.
 - `js/services/telegram.js` — `sendTournamentCreatedAlert`.
 - `js/services/push.js` — `sendTournamentCreatedPush`.
 - `js/version.js` — `refreshApp`.
-- `js/app.js` — registers `/create-tournament`.
-- `js/pages/doodle.js` — links to `#/create-tournament?date=<date>&names=<comma-separated names>`.
-- `css/desktop.css` — `create-desktop`, `panel`, and `member-pool`.
+- `js/desktop/ui.js` — registers `/create-tournament`.
+- `js/desktop/pages/doodle.js` — links to `#/create-tournament?date=<date>&names=<comma-separated names>`.
+- `desktop/css/desktop.css` — `create-desktop`, `panel`, and `member-pool`.
 
 ## Data
 Route load for create tournament hydrates active tournament, recent participation, and players. The page itself delegates writes to `js/services/tournament.js`.
@@ -62,4 +64,4 @@ There are no sub-tabs. Desktop sections are:
 - `.github/features/desktop-ui.md` — three-panel Create Tournament desktop layout.
 
 ## Update Protocol
-Update this skill whenever `js/pages/create-tournament.js` layout, form logic, validation, member-pool behavior, data shape, or routing changes, or when the linked feature MDs change.
+Update this skill whenever `js/desktop/pages/create-tournament.js` layout, form logic, validation, member-pool behavior, data shape, or routing changes, or when the linked feature MDs change.

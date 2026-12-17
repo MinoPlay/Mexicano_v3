@@ -223,6 +223,12 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (url.pathname === '/desktop') {
+    res.writeHead(308, { Location: `/desktop/${url.search}` });
+    res.end();
+    return;
+  }
+
   const sanitized = path.normalize(url.pathname).replace(/^(\.\.[/\\])+/, '');
   const filePath = path.join(ROOT, sanitized);
 

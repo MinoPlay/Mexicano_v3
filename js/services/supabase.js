@@ -4,7 +4,7 @@ import { calculatePlayerStatistics } from './statistics.js';
 import { buildTournamentFromRows } from './tournament-shape.js';
 import { getEloSnapshots } from './elo.js';
 import { perfStart } from './perf.js';
-import { currentDeployId, nsPrefix } from '../deploy-env.js';
+import { currentDeployId, isDesktopPath, nsPrefix } from '../deploy-env.js';
 
 const EXPIRY_SKEW_SECONDS = 30;
 const INVALID_SESSION_CODES = new Set([
@@ -12,6 +12,7 @@ const INVALID_SESSION_CODES = new Set([
   'session_not_found', 'session_expired', 'user_not_found', 'user_banned',
 ]);
 const snapshotPromises = new Map();
+const usingDesktop = () => isDesktopPath(globalThis.location?.pathname);
 
 function getConfig() {
   const config = Store.getSupabaseConfig();
@@ -57,6 +58,7 @@ export function captureAuthSessionFromUrl() {
   if (!accessToken) return false;
 
   const expiresIn = Number(params.get('expires_in') || 3600);
+  Store.clearSupabaseSession();
   Store.setSupabaseSession({
     access_token: accessToken,
     refresh_token: params.get('refresh_token') || '',
@@ -539,7 +541,7 @@ function hydrateEloHistory(dataset, eloByName) {
   }
 }
 
-function hydrateMonthlyProjections(appMatches, eloByName) {
+function hydrateMonthlyProjections(appMatches, eloByName, desktop) {
   for (const key of Cache.keys('monthly_')) Cache.del(key);
 
   const matchesByMonth = new Map();
@@ -585,7 +587,7 @@ function hydrateMonthlyProjections(appMatches, eloByName) {
       totalPoints: row.points,
       average: row.average,
       elo: eloByPlayer.get(row.name)?.elo ?? null,
-      previousElo: eloByPlayer.get(row.name)?.previousElo ?? null,
+      ...(desktop ? { previousElo: eloByPlayer.get(row.name)?.previousElo ?? null } : {}),
     }));
     Cache.set(`monthly_${month}`, overview);
   }
@@ -682,6 +684,7 @@ function hydrateActiveTournament(dataset, playersById, loadedTournamentIds = nul
 }
 
 export function hydrateSupabaseDataset(dataset) {
+  const desktop = usingDesktop();
   const playersById = new Map((dataset.players || []).map((player) => [player.id, player]));
   const tournamentsById = new Map((dataset.tournaments || []).map((tournament) => [tournament.id, tournament]));
   const appMatches = buildAppMatches(dataset, playersById, tournamentsById);
@@ -689,17 +692,15 @@ export function hydrateSupabaseDataset(dataset) {
   const summary = buildPlayerSummary(dataset, appMatches, eloByName);
 
   Store.setMatches(appMatches);
-  Store.setMembers((dataset.players || [])
-    .filter((player) => player.active !== false)
-    .map((player) => player.name)
-    .sort());
+  Store.setMembers((desktop ? (dataset.players || []).filter(isActivePlayer) : summary)
+    .map((player) => player.name).sort());
   Store.setPlayersSummaryCache(summary);
   Store.setTournamentsIndex(buildTournamentIndex(dataset, appMatches, playersById));
   hydrateDoodles(dataset, playersById);
   hydrateDoodleChangelog(dataset, playersById);
   hydrateAttendance(dataset, playersById);
   hydrateEloHistory(dataset, eloByName);
-  hydrateMonthlyProjections(appMatches, eloByName);
+  hydrateMonthlyProjections(appMatches, eloByName, desktop);
   hydrateActiveTournament(dataset, playersById);
   Store.setMatchesFullyLoaded(true);
   Cache.set('supabase_snapshot_loaded', true);
@@ -995,10 +996,11 @@ function latestCompletedDate() {
 }
 
 export function buildMonthOverviewFromMatches(yearMonth, matches = [], eloByDate = {}) {
+  const desktop = usingDesktop();
   const monthMatches = (matches || []).filter((match) => match.date?.startsWith(yearMonth));
   const monthElo = {};
   const firstMatchDates = new Map();
-  for (const match of monthMatches) {
+  for (const match of desktop ? monthMatches : []) {
     if (match.scoreTeam1 === 0 && match.scoreTeam2 === 0) continue;
     for (const name of [match.team1Player1Name, match.team1Player2Name, match.team2Player1Name, match.team2Player2Name]) {
       if (!firstMatchDates.has(name) || match.date < firstMatchDates.get(name)) firstMatchDates.set(name, match.date);
@@ -1015,7 +1017,7 @@ export function buildMonthOverviewFromMatches(yearMonth, matches = [], eloByDate
     totalPoints: row.points,
     average: row.average,
     elo: monthElo[row.name]?.elo ?? null,
-    previousElo: eloByDate[firstMatchDates.get(row.name)]?.[row.name]?.previousElo ?? null,
+    ...(desktop ? { previousElo: eloByDate[firstMatchDates.get(row.name)]?.[row.name]?.previousElo ?? null } : {}),
   }));
   Cache.set(`monthly_${yearMonth}`, overview);
 
@@ -1208,7 +1210,7 @@ async function loadLatestDay() {
   if (latest) await loadDayMatches([latest]);
 }
 
-function monthSummaryRowsToOverview(rows, byId) {
+function monthSummaryRowsToOverview(rows, byId, desktop) {
   const byMonth = new Map();
   for (const row of rows || []) {
     const name = byId.get(row.player_id)?.name;
@@ -1221,7 +1223,7 @@ function monthSummaryRowsToOverview(rows, byId) {
       totalPoints: Number(row.points) || 0,
       average: Number(row.average) || 0,
       elo: row.elo == null ? null : Number(row.elo),
-      previousElo: row.previous_elo == null ? null : Number(row.previous_elo),
+      ...(desktop ? { previousElo: row.previous_elo == null ? null : Number(row.previous_elo) } : {}),
     });
     byMonth.set(row.year_month, overview);
   }
@@ -1258,6 +1260,7 @@ async function loadHomeRouteFromMatches(month, previousMonth) {
 // (player_monthly_summary / player_tournament_elo, rebuilt by triggers), so
 // Home only downloads the latest day's matches for its W/L/points table.
 async function loadHomeRoute() {
+  const desktop = usingDesktop();
   const month = currentYearMonth();
   const previousMonth = yearMonthOffset(month, -1);
   const [, , , monthRows] = await Promise.all([
@@ -1266,7 +1269,7 @@ async function loadHomeRoute() {
     loadActiveTournament(),
     selectAll(
       'player_monthly_summary',
-      `select=year_month,player_id,wins,losses,points,games,average,elo,previous_elo&year_month=in.(${previousMonth},${month})`,
+      `select=year_month,player_id,wins,losses,points,games,average,elo${desktop ? ',previous_elo' : ''}&year_month=in.(${previousMonth},${month})`,
     ).catch((error) => {
       if (isMissingSchemaError(error)) return null;
       throw error;
@@ -1279,7 +1282,7 @@ async function loadHomeRoute() {
   }
 
   const byId = playersById();
-  const overviews = monthSummaryRowsToOverview(monthRows, byId);
+  const overviews = monthSummaryRowsToOverview(monthRows, byId, desktop);
   for (const ym of [previousMonth, month]) Cache.set(`monthly_${ym}`, overviews.get(ym) || []);
 
   const latest = latestCompletedDate();
@@ -1313,7 +1316,9 @@ async function loadHomeRoute() {
 function routeScope(hash) {
   const path = String(hash || '').replace(/^#/, '').split('?')[0] || '/';
   if (path === '/logs' || path === '/settings') return { key: `skip:${path}`, load: null };
-  if (path === '/__full__' || path === '/players' || path === '/players/compare') return { key: 'full', load: loadSnapshot };
+  if (path === '/__full__' || (usingDesktop() && (path === '/players' || path === '/players/compare'))) {
+    return { key: 'full', load: loadSnapshot };
+  }
   const tournamentMatch = path.match(/^\/tournament\/(\d{4}-\d{2}-\d{2})$/);
   if (tournamentMatch) {
     const date = tournamentMatch[1];

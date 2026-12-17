@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 vi.stubGlobal('localStorage', { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 });
-import { parseCompareNames, alignEloSeries } from '../../js/pages/player-compare.js';
+import { parseCompareNames, alignEloSeries } from '../../js/desktop/pages/player-compare.js';
 
 describe('parseCompareNames', () => {
   it('splits, trims, dedupes, drops empties', () => {

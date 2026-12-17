@@ -100,8 +100,6 @@ function mount(tournament, user = 'mino') {
 
 const text = (el) => el.textContent.replace(/\s+/g, ' ').trim();
 const nameTexts = (container) => [...container.querySelectorAll('.match-card .match-team-name')].map(text);
-const roundNameTexts = (container) => [...container.querySelectorAll('.round-section')]
-  .map(section => [...section.querySelectorAll('.match-team-name')].map(text));
 
 function enterScore(container, s1, s2) {
   // closeSheet() removes the previous sheet only after 300 ms; drop it now so the #score ids stay unique
@@ -158,23 +156,10 @@ describe('Matches tab ELO change indicators', () => {
     Store.setPlayersSummaryCache(SUMMARY_1000);
     const container = mount(makeTournament([[15, 10], [10, 15]]));
 
-    // Every round is listed at once, round 1 first by default
-    expect(roundNameTexts(container)).toEqual([
-      ['Alice ▲16.0', 'Bob ▲16.0', '▼15.3 Charlie', '▼15.3 Diana'],
-      ['Alice ▼17.4', 'Bob ▼17.4', '▲16.6 Charlie', '▲16.6 Diana'],
-    ]);
-  });
+    expect(nameTexts(container)).toEqual(['Alice ▼17.4', 'Bob ▼17.4', '▲16.6 Charlie', '▲16.6 Diana']);
 
-  it('keeps each round\'s badges when the round order is flipped', () => {
-    Store.setPlayersSummaryCache(SUMMARY_1000);
-    const container = mount(makeTournament([[15, 10], [10, 15]]));
-
-    container.querySelector('#matches-order [data-order="desc"]').click();
-
-    expect(roundNameTexts(container)).toEqual([
-      ['Alice ▼17.4', 'Bob ▼17.4', '▲16.6 Charlie', '▲16.6 Diana'],
-      ['Alice ▲16.0', 'Bob ▲16.0', '▼15.3 Charlie', '▼15.3 Diana'],
-    ]);
+    container.querySelector('#prev-round').click();
+    expect(nameTexts(container)).toEqual(['Alice ▲16.0', 'Bob ▲16.0', '▼15.3 Charlie', '▼15.3 Diana']);
   });
 
   it('uses previousElo as baseline when the summary already contains this tournament', () => {
@@ -211,7 +196,7 @@ describe('Matches tab ELO change indicators', () => {
     expect(nameTexts(container)).toEqual(['Alice ▲16.0', 'Bob ▲16.0', '▼15.3 Charlie', '▼15.3 Diana']);
   });
 
-  it('is shown for a completed tournament', () => {
+  it('is shown on the Matches tab of a completed tournament', () => {
     Store.setPlayersSummaryCache([
       summaryEntry('Alice', 1016, { eloDate: DATE }),
       summaryEntry('Bob', 1016, { eloDate: DATE }),
@@ -220,6 +205,7 @@ describe('Matches tab ELO change indicators', () => {
     ]);
     const container = mount(makeTournament([[15, 10]], { isCompleted: true }), 'someone-else');
 
+    container.querySelector('#tournament-tabs [data-tab="matches"]').click();
     expect(nameTexts(container)).toEqual(['Alice ▲16.0', 'Bob ▲16.0', '▼15.3 Charlie', '▼15.3 Diana']);
   });
 

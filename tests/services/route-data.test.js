@@ -159,6 +159,7 @@ describe('route-scoped Supabase reads', () => {
     expect(requested('/rpc/get_player_elo')).toHaveLength(0);
     const summaryUrls = requested('/rest/v1/player_monthly_summary?');
     expect(summaryUrls).toHaveLength(1);
+    expect(summaryUrls[0]).not.toContain('previous_elo');
     expect(inList(summaryUrls[0], 'year_month').sort()).toEqual(['2026-08', '2026-09']);
     const eloUrls = requested('/rest/v1/player_tournament_elo?');
     expect(eloUrls).toHaveLength(1);
@@ -231,7 +232,8 @@ describe('route-scoped Supabase reads', () => {
     ]));
   });
 
-  it('Home preserves each current-month player’s start rating from precomputed summaries', async () => {
+  it('Desktop Home preserves each current-month player’s start rating from precomputed summaries', async () => {
+    vi.stubGlobal('location', { pathname: '/desktop/' });
     vi.stubGlobal('fetch', backendMock({
       '/rest/v1/player_monthly_summary?': (url) => {
         expect(decodeURIComponent(url)).toContain('previous_elo');
@@ -247,6 +249,7 @@ describe('route-scoped Supabase reads', () => {
   });
 
   it('month match fallback uses the first tournament baseline and last tournament rating', () => {
+    vi.stubGlobal('location', { pathname: '/desktop/' });
     const matches = [
       { date: '2026-09-10', team1Player1Name: 'A', team1Player2Name: 'B', team2Player1Name: 'C', team2Player2Name: 'D', scoreTeam1: 13, scoreTeam2: 10 },
       { date: '2026-09-24', team1Player1Name: 'A', team1Player2Name: 'B', team2Player1Name: 'C', team2Player2Name: 'D', scoreTeam1: 13, scoreTeam2: 10 },
@@ -261,6 +264,7 @@ describe('route-scoped Supabase reads', () => {
   });
 
   it('does not use a later tournament baseline when the first rating is missing', () => {
+    vi.stubGlobal('location', { pathname: '/desktop/' });
     const matches = [
       { date: '2026-09-10', team1Player1Name: 'A', team1Player2Name: 'B', team2Player1Name: 'C', team2Player2Name: 'D', scoreTeam1: 13, scoreTeam2: 10 },
       { date: '2026-09-24', team1Player1Name: 'A', team1Player2Name: 'B', team2Player1Name: 'C', team2Player2Name: 'D', scoreTeam1: 13, scoreTeam2: 10 },

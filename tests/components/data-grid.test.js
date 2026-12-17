@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sortRows, filterRows, nextSortState } from '../../js/components/data-grid.js';
+import { sortRows, filterRows, nextSortState } from '../../js/desktop/components/data-grid.js';
 
 describe('data-grid sortRows', () => {
   const rows = [{ a: 2 }, { a: null }, { a: 1 }];

@@ -6,8 +6,8 @@ const read = (file) => fs.readFileSync(path.resolve(file), 'utf8');
 
 describe('desktop responsive layout', () => {
   it('uses the real viewport and never forces page-level horizontal scrolling', () => {
-    const html = read('index.html');
-    const css = read('css/desktop.css');
+    const html = read('desktop/index.html');
+    const css = read('desktop/css/desktop.css');
 
     expect(html).toContain('content="width=device-width, initial-scale=1"');
     expect(css).not.toMatch(/body\s*\{\s*min-width:\s*1024px/);
@@ -17,7 +17,7 @@ describe('desktop responsive layout', () => {
   });
 
   it('keeps controls flexible and dense tables scrolling inside their panels', () => {
-    const css = read('css/desktop.css');
+    const css = read('desktop/css/desktop.css');
 
     expect(css).toMatch(/\.panel-actions\s*\{[^}]*flex-wrap:\s*wrap/s);
     expect(css).toMatch(/\.data-grid-toolbar\s*\{[^}]*flex-wrap:\s*wrap/s);
@@ -28,7 +28,7 @@ describe('desktop responsive layout', () => {
   });
 
   it('sizes the tournament match list from the Matches panel with one intrinsic grid', () => {
-    const css = read('css/desktop.css');
+    const css = read('desktop/css/desktop.css');
     const list = css.match(/\.tournament-desktop \.round-list\s*\{([^}]*)\}/)?.[1] ?? '';
     const columns = list.match(/grid-template-columns:\s*([^;]*);/)?.[1] ?? '';
 
@@ -41,7 +41,7 @@ describe('desktop responsive layout', () => {
   });
 
   it('lines rounds, court lists and match cards up on the list columns (subgrid, no fixed widths)', () => {
-    const css = read('css/desktop.css');
+    const css = read('desktop/css/desktop.css');
     const rule = (sel) => css.match(new RegExp(`${sel.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
     const section = rule('.tournament-desktop .round-section');
     const matches = rule('.tournament-desktop .round-matches');
@@ -60,7 +60,7 @@ describe('desktop responsive layout', () => {
   });
 
   it('gives the Players table priority and keeps selected-player cards compact', () => {
-    const css = read('css/desktop.css');
+    const css = read('desktop/css/desktop.css');
 
     expect(css).toMatch(/\.split-detail \.kpi-row\s*\{[^}]*display:\s*flex/s);
     expect(css).toMatch(/\.split-detail \.kpi-value,[^{]*\{[^}]*white-space:\s*nowrap/s);
