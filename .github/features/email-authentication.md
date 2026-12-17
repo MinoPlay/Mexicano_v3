@@ -38,6 +38,7 @@ pre-approved users.
   Expired admin elevation falls back to member access, never to the login screen.
 - Main and preview deployments keep their existing isolated browser storage.
 - The default and desktop UIs within one deployment share the Supabase session, player identity, access grant, and refresh lock. Signing out clears protected offline data in both UIs without resetting their separate UI preferences.
+- The Capacitor Android shell uses `io.github.minoplay.mexicano://auth` as its magic-link redirect. The Android App plugin forwards that callback to the same session parser used by the browser flow.
 - Allow the exact production desktop magic-link redirect URL, `https://minoplay.github.io/Mexicano_v3/desktop/`, in Supabase Auth before publishing. Keep the existing root URL and preview redirect policy unchanged.
 
 Supabase's [session contract](https://supabase.com/docs/guides/auth/sessions) allows indefinite

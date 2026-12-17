@@ -482,11 +482,11 @@ export function renderHome(container, params) {
 
   container.innerHTML = `
     <header class="page-header home-header">
-      <h1 id="home-title" class="christmas-hat" style="cursor:pointer;user-select:none;display:flex;align-items:center;gap:var(--space-xs);" title="Tap to clear cached data">🎾 Mexicano v${APP_VERSION}${currentDeployId() ? ` · preview:${currentDeployId()}` : ''}<button id="app-refresh-btn" type="button" title="Refresh to latest version" style="background:none;border:none;padding:0;color:inherit;font:inherit;cursor:pointer;line-height:1;">↻</button></h1>
-      <div class="flex items-center gap-sm" id="home-header-right"><a class="text-sm" id="open-desktop-ui">Desktop UI</a></div>
+      <h1 id="home-title" class="page-header-title christmas-hat" title="Tap to clear cached data">🎾 Mexicano v${APP_VERSION}${currentDeployId() ? ` · preview:${currentDeployId()}` : ''}<button id="app-refresh-btn" class="home-refresh-btn" type="button" title="Refresh to latest version">↻</button></h1>
+      <div class="page-header-actions" id="home-header-right"><a class="text-sm" id="open-desktop-ui">Desktop UI</a></div>
     </header>
-    <div class="page-content" style="padding-left:0;padding-right:0;">
-      ${activeTournament ? `<a href="#/tournament/${activeTournament.tournamentDate}" class="card" style="display:block;margin:0 0 var(--space-md);border-radius:0;border-left:3px solid var(--color-success);border-right:none;text-decoration:none;color:inherit;background:none;border-top:none;border-bottom:none;">
+    <div class="page-content home-content">
+      ${activeTournament ? `<a href="#/tournament/${activeTournament.tournamentDate}" class="card home-live-card">
             <div class="card-header">
               <span class="card-title">Active Tournament</span>
               <span class="badge badge-success">Live</span>
@@ -496,8 +496,8 @@ export function renderHome(container, params) {
             </div>
           </a>` : ''}
 
-      <div class="card" style="margin:0 0 var(--space-md);border-radius:0;padding:0;overflow:hidden;border-left:none;border-right:none;background:none;border-top:none;border-bottom:none;">
-        <div class="card-header home-latest-header" style="padding:var(--space-md);">
+      <div class="card home-summary-card">
+        <div class="card-header home-latest-header">
           <span class="card-title christmas-hat">Latest Tournament</span>
           ${latestDate ? `<span class="text-sm text-secondary">${formatDate(latestDate)}</span>` : ''}
         </div>
@@ -512,8 +512,8 @@ export function renderHome(container, params) {
         `}
       </div>
 
-      <div class="card" style="margin:0 0 var(--space-md);border-radius:0;padding:0;overflow:hidden;border-left:none;border-right:none;background:none;border-top:none;border-bottom:none;">
-        <div class="card-header" style="padding:var(--space-md);">
+      <div class="card home-summary-card">
+        <div class="card-header">
           <span class="card-title christmas-hat">Current Month</span>
           <span class="text-sm text-secondary">${formatMonth(currentYearMonth)}</span>
         </div>

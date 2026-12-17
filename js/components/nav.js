@@ -22,7 +22,7 @@ export function renderNav() {
 
     nav.innerHTML = visibleItems.map(item => `
       <a href="#${item.path}" class="nav-item" data-path="${item.path}" aria-label="${item.label}">
-        <span class="nav-item-icon">${item.icon}</span>
+        <span class="nav-item-icon" aria-hidden="true">${item.icon}</span>
         <span>${item.label}</span>
       </a>
     `).join('');
@@ -40,6 +40,11 @@ export function renderNav() {
         ? currentPath === '/'
         : currentPath.startsWith(path);
       el.classList.toggle('active', isActive);
+      if (isActive) {
+        el.setAttribute('aria-current', 'page');
+      } else {
+        el.removeAttribute('aria-current');
+      }
     });
   }
 
@@ -55,8 +60,10 @@ export function renderNav() {
 export function renderHeader(title, rightContent = '') {
   return `
     <header class="page-header">
-      <h1>${title}</h1>
-      <div class="flex items-center gap-sm">${rightContent}</div>
+      <div class="page-header-content">
+        <h1 class="page-header-title">${title}</h1>
+      </div>
+      <div class="page-header-actions">${rightContent}</div>
     </header>
   `;
 }

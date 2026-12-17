@@ -9,6 +9,7 @@ html {
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
 }
 
 body {
@@ -22,9 +23,9 @@ body {
   transition: background-color var(--transition-normal), color var(--transition-normal);
 }
 
-/* iPhone device-type setting: extra top padding to clear the iOS status bar/notch */
-body.device-iphone {
-  padding-top: env(safe-area-inset-top, 20px);
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 a {
@@ -52,10 +53,17 @@ input, select, textarea {
   outline: none;
   transition: border-color var(--transition-fast);
   width: 100%;
+  min-height: var(--tap-target);
 }
 
 input:focus, select:focus, textarea:focus {
   border-color: var(--color-primary);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: auto;
+  min-height: 0;
 }
 
 [data-christmas-theme] :focus-visible {
@@ -144,24 +152,45 @@ img, svg {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
   border-bottom: 1px solid var(--border);
-  padding: var(--space-md);
+  padding: calc(var(--space-sm) + env(safe-area-inset-top, 0px)) var(--space-md) var(--space-sm);
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: var(--header-height);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
-.page-header h1 {
-  font-size: var(--font-size-lg);
+.page-header > h1,
+.page-header-title {
+  font-size: var(--font-size-xl);
   font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.page-header-content,
+.page-header-actions {
+  display: flex;
+  align-items: center;
+}
+
+.page-header-content {
+  min-width: 0;
+  gap: var(--space-sm);
+}
+
+.page-header-actions {
+  flex-shrink: 0;
+  gap: var(--space-sm);
 }
 
 .page-content {
   flex: 1;
+  min-width: 0;
   padding: var(--space-md);
-  padding-bottom: calc(var(--nav-height) + var(--space-lg));
+  padding-bottom: calc(var(--nav-height) + var(--space-lg) + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
 }
 
@@ -205,4 +234,13 @@ img, svg {
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

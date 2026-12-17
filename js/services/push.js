@@ -3,6 +3,7 @@ import { rankPlayers } from './ranking.js';
 import { calculateAllEloRankings } from './elo.js';
 import { enqueueNotification } from './backend.js';
 import { savePushSubscription } from './supabase.js';
+import { isNativeApp, supportsWebPush } from './platform.js';
 
 const INITIAL_ELO = 1000;
 
@@ -27,17 +28,15 @@ function log(level, message, details) {
 }
 
 export function isPushSupported() {
-  return (
-    typeof navigator !== 'undefined' && 'serviceWorker' in navigator &&
-    typeof PushManager !== 'undefined' &&
-    typeof Notification !== 'undefined'
-  );
+  return supportsWebPush();
 }
 
 // Whether push is already enabled on this device (permission granted). Used to
 // hide the "enable push" notification bell once the user has opted in.
 export function isPushEnabled() {
-  return typeof Notification !== 'undefined' && Notification.permission === 'granted';
+  return !isNativeApp()
+    && typeof Notification !== 'undefined'
+    && Notification.permission === 'granted';
 }
 
 export function urlBase64ToUint8Array(base64String) {

@@ -6,6 +6,7 @@ import { testConnection, onSyncStatus, getSyncStatus, addPlayerToPlayersJson } f
 import { isInstalled } from '../components/install-prompt.js';
 import { sendTelegramTestAlert, sendTournamentTestAlert } from '../services/telegram.js';
 import { isPushSupported, subscribeToPush, sendPushNotification } from '../services/push.js';
+import { getPushUnavailableMessage } from '../services/platform.js';
 import { showManualAttendanceDialog } from '../components/manual-attendance-dialog.js';
 import { elevateAdmin } from '../services/supabase.js';
 
@@ -403,7 +404,7 @@ ${ELO_TRACK_SETTINGS_HTML}
 
   if (!isPushSupported()) {
     pushEnableBtn.disabled = true;
-    setPushStatus('Push notifications are not supported in this browser.', true);
+    setPushStatus(getPushUnavailableMessage(), true);
   }
 
   pushEnableBtn.addEventListener('click', async () => {

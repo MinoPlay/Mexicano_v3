@@ -1,0 +1,15 @@
+{
+  "appId": "io.github.minoplay.mexicano",
+  "appName": "Mexicano",
+  "webDir": "www",
+  "backgroundColor": "#0f172a",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0f172a"
+  },
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost",
+    "cleartext": false
+  }
+}

@@ -87,5 +87,6 @@ The public VAPID key in `js/services/push.js` must match `VAPID_PUBLIC_KEY`.
 - Targeted push => only subscriptions bound to listed players receive it.
 - Personalized batch => each endpoint receives at most one matching message.
 - Relay delivery fails => failure is visible and subscription data remains canonical in Supabase.
+- The Capacitor Android shell is explicitly unsupported for Web Push in the initial APK release; the Settings control is disabled with platform-specific guidance. Native push requires a separate FCM design.
 - DataHub backup => contains no push endpoint, `p256dh`, or auth key.
 - Push click => existing app is focused or the hash URL opens.

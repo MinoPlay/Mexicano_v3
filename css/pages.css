@@ -12,7 +12,9 @@
   justify-content: space-around;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   z-index: 100;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 -8px 24px rgba(2, 8, 23, 0.18);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .nav-item {
@@ -32,14 +34,123 @@
 
 .nav-item.active {
   color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
 }
 
 .nav-item-icon {
   font-size: 1.25rem;
   line-height: 1;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+}
+
+.nav-item.active .nav-item-icon {
+  background: var(--color-primary-light);
+}
+
+.page-content > * {
+  min-width: 0;
+}
+
+:is(.settings-section, .info-box, .match-card, .tournament-list-item) {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.settings-section {
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.info-box {
+  box-shadow: none;
+}
+
+.tournament-list-item {
+  padding: var(--space-md);
+}
+
+.tournament-list-item:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.settings-section-title {
+  margin-bottom: var(--space-sm);
+}
+
+.settings-section .flex {
+  flex-wrap: wrap;
+}
+
+.settings-section .flex > .btn {
+  flex: 1 1 9rem !important;
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
 }
 
 /* ─── Home Page ─── */
+.home-content {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.home-header #home-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--space-xs);
+  cursor: pointer;
+  user-select: none;
+  overflow-wrap: anywhere;
+}
+
+.home-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  flex: 0 0 var(--tap-target);
+  margin-block: calc(var(--space-sm) * -1);
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  background: transparent;
+  font-size: var(--font-size-lg);
+  line-height: 1;
+}
+
+.home-refresh-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+}
+
+.home-live-card {
+  display: block;
+  color: inherit;
+  border-left: 3px solid var(--color-success);
+  background: var(--bg-elevated);
+}
+
+.home-summary-card {
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg-elevated);
+}
+
+.home-summary-card > .card-header {
+  padding: var(--space-md);
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--border);
+}
+
 [data-christmas-theme] .home-header::after {
   content: '';
   position: absolute;

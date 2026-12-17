@@ -51,9 +51,11 @@ function normalizeEmail(email) {
   return normalized;
 }
 
-export function captureAuthSessionFromUrl() {
-  if (typeof window === 'undefined' || !window.location.hash) return false;
-  const params = new URLSearchParams(window.location.hash.slice(1));
+export function captureAuthSessionFromUrl(callbackUrl = '') {
+  if (typeof window === 'undefined') return false;
+  const callback = callbackUrl ? new URL(callbackUrl) : window.location;
+  if (!callback.hash) return false;
+  const params = new URLSearchParams(callback.hash.slice(1));
   const accessToken = params.get('access_token');
   if (!accessToken) return false;
 
@@ -65,7 +67,9 @@ export function captureAuthSessionFromUrl() {
     token_type: params.get('token_type') || 'bearer',
     expires_at: Math.floor(Date.now() / 1000) + expiresIn,
   });
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`);
+  if (!callbackUrl) {
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`);
+  }
   return true;
 }
 

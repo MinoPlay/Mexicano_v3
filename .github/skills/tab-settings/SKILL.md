@@ -34,6 +34,7 @@ The desktop page uses `.settings-desktop` for a two-column settings layout. The 
 - Manual Attendance opens `showManualAttendanceDialog()`.
 - Telegram buttons call `sendTelegramTestAlert()` and `sendTournamentTestAlert()`.
 - Push Notifications links back to the current UI's Settings; the desktop page does not subscribe or send custom push.
+- The Capacitor Android shell is explicitly reported as not supporting browser Web Push. The enable control is disabled with platform-specific guidance; the browser PWA behavior is unchanged.
 
 ## Sections
 - Current player selector/avatar in the page header.
@@ -43,7 +44,7 @@ The desktop page uses `.settings-desktop` for a two-column settings layout. The 
 - Enable Logs — admin-only local nav-visibility preference for the Logs route.
 - Attendance — admin-only manual no-tournament attendance dialog entry point.
 - Telegram Alerts — admin-only test alert buttons.
-- Push Notifications — link to the current UI's push controls.
+- Push Notifications — link to the current UI's push controls; the Android APK shows an explicit unsupported state until native push is implemented.
 
 ## Data
 Local/device or session keys used directly or through Store include:

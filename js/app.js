@@ -10,6 +10,10 @@ import { Cache } from './cache.js';
 import { authEventKey, currentDeployId, isDesktopPath } from './deploy-env.js';
 import { createRouteLoader } from './services/route-loader.js';
 import { perfStart } from './services/perf.js';
+import {
+  registerNativeDeepLinkHandler,
+  supportsServiceWorker,
+} from './services/platform.js';
 
 const CHRISTMAS_THEME_ENABLED = true;
 document.documentElement.toggleAttribute('data-christmas-theme', CHRISTMAS_THEME_ENABLED);
@@ -162,12 +166,19 @@ window.addEventListener('storage', (e) => {
   }
 });
 
+registerNativeDeepLinkHandler((url) => {
+  if (captureAuthSessionFromUrl(url)) location.reload();
+}).catch((error) => {
+  console.error('Could not initialize Android deep links:', error);
+  showToast(`Android sign-in unavailable: ${error.message}`);
+});
+
 init();
 if (document.readyState === 'complete') router.resolve();
 
 // Register service worker. Auto-reload once when a NEW sw version takes control
 // (an update), so opening the app forces the user onto the latest build.
-if ('serviceWorker' in navigator) {
+if (supportsServiceWorker()) {
   const hadController = !!navigator.serviceWorker.controller;
   let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {

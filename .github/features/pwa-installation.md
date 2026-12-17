@@ -20,6 +20,8 @@ The Settings page shows install status only:
 ## Service Worker
 The current and desktop entry points register their own module service workers from an inline script. The desktop worker reuses the shared implementation with its own scope and cache. Browser push stays on the current worker.
 
+The Capacitor Android shell bundles these same static assets but does not register a service worker. Native runtime capability checks prevent the browser worker and Web Push flow from being treated as available inside the APK.
+
 ## Manifest
 `manifest.json` at the repo root describes the existing PWA and is unchanged. `desktop/manifest.json` describes Mexicano Desktop and uses `/desktop/` within each deployment as its start URL and scope. Both manifests use their resolved start URL as their implicit ID so each deployed path, including previews, has a distinct install identity.
 

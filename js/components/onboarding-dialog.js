@@ -1,4 +1,5 @@
 import { Store } from '../store.js';
+import { getAuthRedirectUrl } from '../services/platform.js';
 import {
   bindCurrentPlayer,
   captureAuthSessionFromUrl,
@@ -167,7 +168,7 @@ function renderAccessStep(card, initialError = null) {
       magicButton.disabled = true;
       magicButton.textContent = 'Sending…';
       try {
-        const redirectTo = window.location.href.split('#')[0];
+        const redirectTo = getAuthRedirectUrl();
         await sendMagicLink(email.value, redirectTo);
         status.textContent = 'Check your email for the Mexicano sign-in link.';
         status.style.display = 'block';

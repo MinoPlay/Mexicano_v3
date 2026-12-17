@@ -50,6 +50,7 @@ Both Home tables show the enabled ratings and their deltas. Desktop movers are o
 - `State`, `calculateAllEloRankings`, and `getMembers` are imported in `home.js` but are not used by the current implementation.
 
 ## Key Files & Symbols
+- `js/pages/home.js` — mobile Home renderer. The modernized layout uses `.home-content`, `.home-live-card`, and `.home-summary-card` while retaining the latest/current-month behavior and notification slot.
 - `js/desktop/pages/home.js` — exports `renderHome`, `shouldShowConfirmationPopup`, and `buildConfirmationAlertMessage`; local helpers include `getCurrentYearMonth`, `getPrevYearMonth`, `formatMonth`, `overviewToStats`, `formatDate`, `renderKpis`, `renderMovers`, `renderTable`, and `renderCurrentMonthTable`.
 - `js/desktop/ui.js` — registers route `'/'` to `renderHome`.
 - `js/cache.js` — stores `home_matches` and `home_players_summary`.
@@ -84,6 +85,7 @@ Both Home tables show the enabled ratings and their deltas. Desktop movers are o
 Home has no sub-tabs. It has these dashboard sections:
 
 - Page header — title/version, refresh button, preview deploy id, and notification bell slot.
+- Mobile cards — active tournament and both summary tables use rounded elevated card surfaces instead of edge-to-edge inline layout; `.home-content` owns the vertical rhythm.
 - KPI row — `renderKpis()` summary cards.
 - Active Tournament — live tournament card linking to `#/tournament/<date>`.
 - Latest Tournament — sortable table for latest completed day; player names link to `#/players?p=<name>`.
@@ -98,4 +100,4 @@ Home has no sub-tabs. It has these dashboard sections:
 - `.github/features/christmas-theme.md` — seasonal palette and Home's Latest Tournament styling.
 
 ## Update Protocol
-Update this skill whenever `js/desktop/pages/home.js` dashboard render logic, data shape, sorting, sections, player links, or route hydration changes, or when the linked feature MDs change.
+Update this skill whenever either Home renderer's render logic, data shape, sorting, sections, player links, or route hydration changes, or when the linked feature MDs change.

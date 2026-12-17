@@ -1,5 +1,12 @@
 # Dependencies
 node_modules/
+www/
+android/.gradle/
+android/local.properties
+android/**/build/
+android/**/.cxx/
+*.jks
+*.keystore
 
 # OS artifacts
 .DS_Store

@@ -23,7 +23,7 @@
   </div>
 
   <script>
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !globalThis.Capacitor?.isNativePlatform?.()) {
       navigator.serviceWorker.register('./sw.js', { type: 'module', updateViaCache: 'none' });
     }
   </script>

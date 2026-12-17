@@ -5,5 +5,11 @@ export default defineConfig({
     include: ['tests/**/*.test.js'],
     globals: false,
     environment: 'jsdom',
+    setupFiles: ['tests/setup.js'],
+    environmentOptions: {
+      jsdom: {
+        url: 'http://localhost:3000/',
+      },
+    },
   },
 });
