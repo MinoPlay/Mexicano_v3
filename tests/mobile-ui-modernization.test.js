@@ -107,4 +107,12 @@ describe('mobile UI modernization', () => {
       /\.settings-section \.flex > \.btn\s*\{[^}]*flex:\s*1 1 9rem !important[^}]*white-space:\s*normal/s,
     );
   });
+
+  it('insets Home ELO changes from the right edge without narrowing the cards', () => {
+    const pages = read('css/pages.css');
+
+    expect(pages).toMatch(
+      /\.home-summary-card \.data-table :is\(th, td\):last-child\s*\{[^}]*padding-right:\s*var\(--space-sm\)/s,
+    );
+  });
 });

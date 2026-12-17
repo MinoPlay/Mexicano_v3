@@ -63,6 +63,7 @@ Package the existing mobile PWA as a signed Capacitor Android application withou
 - Local debug APK: `npm run android:build`
 - Local signed release: set the four `MEXICANO_*` signing environment variables, then run `npm run android:release`
 - The GitHub Actions workflow `Build Android APK` produces a signed workflow artifact.
+- SDK setup explicitly installs `platform-tools`, `platforms;android-37.0`, and `build-tools;36.0.0`; it must not use the setup action's obsolete default `tools` package.
 - Runs started from a `v*` tag also create or update the matching GitHub Release with the APK.
 - Android `versionCode` and `1.0.<version>` track `APP_VERSION` from `sw.js` unless explicitly overridden for a one-off build.
 

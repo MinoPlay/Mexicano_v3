@@ -45,6 +45,7 @@ Routes retain their current route names and behavior. Each route moves to the sh
 - Reduced motion enabled => transitions/animations are disabled.
 - Home route active => Home navigation item has class `active` and `aria-current="page"`.
 - Home data surfaces => fill the usable `#app` width; nested page-container padding must not create an additional 16px inset.
+- Home table headers and rows => last column has 8px right padding so ELO changes do not touch the screen edge; cards remain full-width.
 - Tournament route active => Tournaments navigation item has the same active semantics.
 - Decorative navigation emoji => `aria-hidden="true"`.
 - Device safe areas => top header and bottom navigation include `env(safe-area-inset-*)`.

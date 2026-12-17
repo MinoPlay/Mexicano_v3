@@ -85,7 +85,8 @@ Both Home tables show the enabled ratings and their deltas. Desktop movers are o
 Home has no sub-tabs. It has these dashboard sections:
 
 - Page header — title/version, refresh button, preview deploy id, and notification bell slot.
-- Mobile cards — active tournament and both summary tables use rounded elevated card surfaces instead of edge-to-edge inline layout; `.home-content` owns the vertical rhythm.
+- Mobile cards — active tournament and both summary tables use full-width elevated surfaces; `.home-content` owns the vertical rhythm without nested horizontal padding.
+- Mobile summary tables keep an 8px right inset on the final ELO-change column while their cards retain the full shell width.
 - KPI row — `renderKpis()` summary cards.
 - Active Tournament — live tournament card linking to `#/tournament/<date>`.
 - Latest Tournament — sortable table for latest completed day; player names link to `#/players?p=<name>`.

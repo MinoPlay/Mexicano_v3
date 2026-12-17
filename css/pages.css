@@ -156,6 +156,10 @@
   background: var(--bg-elevated);
 }
 
+.home-summary-card .data-table :is(th, td):last-child {
+  padding-right: var(--space-sm);
+}
+
 .home-summary-card > .card-header {
   padding: var(--space-md);
   margin-bottom: 0;

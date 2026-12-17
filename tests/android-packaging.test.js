@@ -3,6 +3,24 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('Android Capacitor packaging', () => {
+  it('installs supported SDK packages instead of the removed tools package', () => {
+    const workflow = fs.readFileSync(
+      path.resolve('.github/workflows/android-apk.yml'),
+      'utf8',
+    );
+    const setup = workflow.match(
+      /- uses: android-actions\/setup-android@v3\n([\s\S]*?)(?=\n      -)/,
+    )?.[1] ?? '';
+    const packages = setup.match(/packages:\s*'([^']+)'/)?.[1].split(/\s+/) ?? [];
+
+    expect(packages).toEqual([
+      'platform-tools',
+      'platforms;android-37.0',
+      'build-tools;36.0.0',
+    ]);
+    expect(packages).not.toContain('tools');
+  });
+
   it('targets the stable Android package and bundled mobile web directory', () => {
     const config = JSON.parse(
       fs.readFileSync(path.resolve('capacitor.config.json'), 'utf8'),
