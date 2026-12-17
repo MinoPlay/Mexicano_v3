@@ -136,6 +136,24 @@ describe('shouldHandleRequest scope isolation', () => {
 });
 
 describe('UI pairing', () => {
+  it('shares the poster dismissal between UIs without sharing it between deployments', () => {
+    const local = new FakeStorage();
+    const key = 'holiday_poster_2026_dismissed';
+    const uninstall = installStorageNamespace(FakeStorage.prototype, 'winter', { desktop: true, local });
+    try {
+      local.setItem(key, '1');
+      expect(local.getItem(key)).toBe('1');
+    } finally {
+      uninstall();
+    }
+    expect(local.getItem('preview-winter:holiday_poster_2026_dismissed')).toBe('1');
+    expect(local.getItem(key)).toBeNull();
+    expect(deploy.authEventKey({
+      storageArea: globalThis.localStorage,
+      key: 'preview-winter:holiday_poster_2026_dismissed',
+    }, 'winter')).toBeNull();
+  });
+
   it('shares local auth within the deployment but does not enumerate, clear or share local UI preferences', () => {
     const local = new FakeStorage();
     const session = new FakeStorage();

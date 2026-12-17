@@ -24,6 +24,75 @@ if (CHRISTMAS_THEME_ENABLED) {
   document.body.prepend(snow);
 }
 
+function showHolidayPoster() {
+  const key = 'holiday_poster_2026_dismissed';
+  try {
+    if (localStorage.getItem(key) === '1') return;
+  } catch (error) {
+    console.warn('Could not read holiday poster dismissal:', error);
+  }
+
+  const dialog = document.createElement('dialog');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-label', 'Holiday poster');
+  Object.assign(dialog.style, {
+    margin: 'auto',
+    padding: '0',
+    border: '0',
+    background: 'transparent',
+    overflow: 'visible',
+    maxWidth: 'calc(100vw - 32px)',
+    maxHeight: 'calc(100vh - 32px)',
+  });
+
+  const image = document.createElement('img');
+  image.src = new URL('../assets/holiday-padel-2026.png', import.meta.url).href;
+  image.alt = 'Happy Holiday! Festive padel match';
+  Object.assign(image.style, {
+    display: 'block',
+    maxWidth: '100%',
+    maxHeight: 'calc(100vh - 32px)',
+    width: 'auto',
+    height: 'auto',
+  });
+
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Close holiday poster');
+  close.textContent = '×';
+  Object.assign(close.style, {
+    position: 'absolute',
+    top: '8px',
+    right: '8px',
+    width: '44px',
+    height: '44px',
+    border: '0',
+    borderRadius: '50%',
+    background: '#fff',
+    color: '#111',
+    fontSize: '28px',
+    cursor: 'pointer',
+  });
+  const dismiss = () => {
+    try {
+      localStorage.setItem(key, '1');
+    } catch (error) {
+      console.warn('Could not save holiday poster dismissal:', error);
+    }
+    dialog.close();
+    dialog.remove();
+  };
+  close.addEventListener('click', dismiss);
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    dismiss();
+  });
+  dialog.append(image, close);
+  document.body.append(dialog);
+  dialog.showModal();
+  close.focus();
+}
+
 const desktop = isDesktopPath(location.pathname);
 const ui = desktop ? await import('./desktop/ui.js') : await import('./ui.js');
 const pageContainer = document.getElementById('page-container');
@@ -142,6 +211,8 @@ async function init() {
   await Promise.all([loadAdministrators(), loadDevSecrets()]);
 
   await showOnboardingDialog();
+
+  showHolidayPoster();
 
   await loadLocalData();
   (earlyLoad || loadFromBackend()).then(() => startupDone({ earlyLoad: returningUser }))

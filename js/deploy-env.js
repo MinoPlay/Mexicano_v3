@@ -57,6 +57,7 @@ const SHARED_AUTH_KEYS = new Set([
   'mexicano_current_player_id',
   'mexicano_current_user',
 ]);
+const SHARED_LOCAL_KEYS = new Set([...SHARED_AUTH_KEYS, 'holiday_poster_2026_dismissed']);
 
 export function authEventKey(event, id) {
   const prefix = nsPrefix(id);
@@ -83,7 +84,7 @@ export function installStorageNamespace(proto, id, { desktop = false, local } = 
   if (!prefix) return () => {};
   const authPrefix = nsPrefix(id);
   const scopedKey = (store, key) =>
-    (desktop && store === local && SHARED_AUTH_KEYS.has(key) ? authPrefix : prefix) + key;
+    (desktop && store === local && SHARED_LOCAL_KEYS.has(key) ? authPrefix : prefix) + key;
   const orig = {
     getItem: proto.getItem,
     setItem: proto.setItem,
