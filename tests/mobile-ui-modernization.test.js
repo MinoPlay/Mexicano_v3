@@ -87,6 +87,18 @@ describe('mobile UI modernization', () => {
     expect(home).not.toContain('border-radius:0');
   });
 
+  it('keeps Home data surfaces full-width instead of adding another inset wrapper', () => {
+    const pages = read('css/pages.css');
+
+    expect(pages).toMatch(/\.home-content\s*\{[^}]*padding-inline:\s*0/s);
+    expect(pages).toMatch(
+      /\.home-summary-card\s*\{[^}]*width:\s*100%[^}]*border-radius:\s*0[^}]*border-inline:\s*0/s,
+    );
+    expect(pages).toMatch(
+      /#page-container:has\(> \.home-content\)\s*\{[^}]*padding-inline:\s*0/s,
+    );
+  });
+
   it('lets long paired Settings actions wrap without exceeding the phone viewport', () => {
     const pages = read('css/pages.css');
 

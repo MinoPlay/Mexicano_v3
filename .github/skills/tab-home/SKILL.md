@@ -50,7 +50,7 @@ Both Home tables show the enabled ratings and their deltas. Desktop movers are o
 - `State`, `calculateAllEloRankings`, and `getMembers` are imported in `home.js` but are not used by the current implementation.
 
 ## Key Files & Symbols
-- `js/pages/home.js` — mobile Home renderer. The modernized layout uses `.home-content`, `.home-live-card`, and `.home-summary-card` while retaining the latest/current-month behavior and notification slot.
+- `js/pages/home.js` — mobile Home renderer. The modernized layout uses `.home-content`, `.home-live-card`, and `.home-summary-card` while retaining the latest/current-month behavior and notification slot. Home removes the nested page-container inset so data surfaces use the full mobile shell width.
 - `js/desktop/pages/home.js` — exports `renderHome`, `shouldShowConfirmationPopup`, and `buildConfirmationAlertMessage`; local helpers include `getCurrentYearMonth`, `getPrevYearMonth`, `formatMonth`, `overviewToStats`, `formatDate`, `renderKpis`, `renderMovers`, `renderTable`, and `renderCurrentMonthTable`.
 - `js/desktop/ui.js` — registers route `'/'` to `renderHome`.
 - `js/cache.js` — stores `home_matches` and `home_players_summary`.

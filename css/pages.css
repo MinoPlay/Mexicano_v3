@@ -97,9 +97,14 @@
 }
 
 /* ─── Home Page ─── */
+#page-container:has(> .home-content) {
+  padding-inline: 0;
+}
+
 .home-content {
   display: grid;
   gap: var(--space-md);
+  padding-inline: 0;
 }
 
 .home-header #home-title {
@@ -134,14 +139,20 @@
 
 .home-live-card {
   display: block;
+  width: 100%;
+  border-radius: 0;
+  border-right: 0;
   color: inherit;
   border-left: 3px solid var(--color-success);
   background: var(--bg-elevated);
 }
 
 .home-summary-card {
+  width: 100%;
   padding: 0;
   overflow: hidden;
+  border-radius: 0;
+  border-inline: 0;
   background: var(--bg-elevated);
 }
 
