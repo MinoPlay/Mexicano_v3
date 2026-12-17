@@ -22,6 +22,7 @@
 import { Cache } from './cache.js';
 
 const PREFIX = 'mexicano_';
+export const ELO_TRACK_ORDER = ['classic', 'score', 'team'];
 
 /**
  * The complete set of keys this module is allowed to persist. Anything not
@@ -43,6 +44,7 @@ const PERSISTED_KEYS = new Set([
   'current_user',
   'device_type',
   'logs_enabled',
+  'elo_tracks',
   'theme',
   'round_log',
 ]);
@@ -211,6 +213,20 @@ export const Store = {
   setLogsEnabled(enabled) {
     this.set('logs_enabled', !!enabled);
     notifyUserChanged();
+  },
+
+  // ─── Elo ratings shown on every page ───
+  // Classic only when nothing stored; never empty; always in ELO_TRACK_ORDER.
+
+  getEloTracks() {
+    const stored = this.get('elo_tracks');
+    const tracks = ELO_TRACK_ORDER.filter(track => Array.isArray(stored) && stored.includes(track));
+    return tracks.length ? tracks : ['classic'];
+  },
+
+  setEloTracks(tracks) {
+    const valid = ELO_TRACK_ORDER.filter(track => tracks?.includes(track));
+    if (valid.length) this.set('elo_tracks', valid);
   },
 
   // ─── Device type (Android/iPhone) — iPhone gets extra top padding ───

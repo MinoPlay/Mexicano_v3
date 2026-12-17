@@ -16,6 +16,8 @@ The Statistics tab is the `/statistics` route for player performance, attendance
 `renderStatistics(container, params = {})` in `js/desktop/pages/statistics.js` renders three panels: Player statistics (`span-7`), Attendance (`span-5`), and Pair matrix (`span-12`). Clicking a player name in the statistics table navigates to `#/players?p=<name>`; the old profile modal is no longer used from the table.
 
 ## Rules / Logic
+
+All Time, Monthly, and Per-Date Elo rows show the enabled ratings (`eloText`, `appendAltEloDeltas`). Keep existing sort behavior. Score-based and Team changes use their own baselines; the legacy embedded-match fallback is Classic only. Which ratings appear is chosen in Settings → Elo Ratings (default Classic only; see `elo-rating-system.md`).
 The page builds one `dash-grid` under `.page-content`.
 
 Player statistics panel:

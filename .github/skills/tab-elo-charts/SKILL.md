@@ -15,7 +15,7 @@ The ELO Charts tab renders player ELO movement for route `/elo-charts` with nav 
 `renderEloCharts(container, params = {})` in `js/desktop/pages/elo-charts.js` builds the page imperatively, including chart sections, member cache controls, delta-label toggles, date filters, and side-panel ranking.
 
 ## Rules / Logic
-ELO math lives in `js/services/elo.js`: `K = 32`, initial ELO is `1000`, expected score uses the opposing team's combined ELO, and match updates process the four players sequentially.
+Elo math lives in `js/services/elo.js`. Classic Elo retains the sequential opponent-RMS algorithm. Score-based Elo transfers rating on actual versus expected point share; Team Elo on win/loss against both team averages. Charts draw one line per enabled rating (extra ratings dashed); the desktop ranking shows the enabled ratings and orders by the first one. Which ratings appear is chosen in Settings → Elo Ratings (default Classic only; see `elo-rating-system.md`).
 
 Layout and selection:
 
@@ -28,7 +28,7 @@ Layout and selection:
 
 Charts:
 
-- Latest Tournament chart uses `getEloHistoryForLatestTournament(allMatches, [...selectedMembers], seedElos)`. Seed ELOs come from `Store.getPlayersSummary().previousElo`.
+- Latest Tournament chart uses `getEloHistoryForLatestTournament(allMatches, [...selectedMembers], seedElos, playersSummary)`. Classic seeds come from `previousElo`. Score-based and Team seeds use `previousScoreElo`/`previousTeamElo` for players whose current rating already includes that tournament, otherwise `scoreElo`/`teamElo`.
 - ELO History chart loads per-player files through `pullEloHistoryForPlayerIds(selectedIds)` and `getCachedEloHistoryForPlayerIds(selectedIds)`, then merges with `mergePlayerHistoryFiles(files)`.
 - History intervals are `1m`, `3m`, `6m`, `all`, and `custom`; `3m` is default. Filters call `eloHistoryForPeriod()` or `eloHistoryForDateRange()`.
 - The page still uses its local `drawLineChart()` implementation for these two ELO canvases, not the shared `createLineChart`. The chart helpers (`drawLineChart`, `drawEmptyChart`, `setupTooltip`, `buildDatasets`) are exported because the Tournament detail page reuses the Latest Tournament chart for its ELO Progression panel (see `tab-tournament`); keep their signatures stable.

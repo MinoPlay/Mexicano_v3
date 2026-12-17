@@ -20,8 +20,7 @@ the full snapshot. Now each route loads only what it renders, and ELO is compute
 - `player_monthly_summary` (year_month × player: `wins`, `losses`, `points`, `games`, `average`,
   month-end `elo`, month-start `previous_elo`, `elo_delta`). 0-0 skipped, tie = loss.
 - `home_route_summary` (single row JSON snapshot; not read by the client yet).
-- Rebuilt in full by `rebuild_home_summaries()` from statement-level triggers on `matches`,
-  `match_players`, `tournaments` — reads stay fresh with no browser cache. RLS: `has_active_access()`.
+- Direct writes to `matches`, `match_players` and `tournaments` refresh summaries through statement triggers. `import_legacy_dataset` batches refreshes until all rows are saved: unscored setup and unchanged saves skip both rebuilds; changed results, scored lineups, removed results or completion changes rebuild Home and player totals once each. RLS: `has_active_access()`.
 
 ### Precomputed player summaries (`supabase/migrations/20261006120000_precomputed_player_summaries.sql`)
 - `player_totals_summary` (same columns/rules as `player_totals`), rebuilt by
@@ -30,6 +29,8 @@ the full snapshot. Now each route loads only what it renders, and ELO is compute
   (same shape as `get_current_elo()`).
 
 ### Client fallback
+
+The additive Score-based/Team Elo migration extends the existing current, date, and month projections. Clients retain existing Classic reads and fallbacks; old schemas or cached Classic-only history do not supply Score-based or Team values.
 `readPrecomputed(primary, fallback)`: precomputed reads fall back to the legacy view/RPC on a
 missing-schema error (not to the full snapshot).
 - `loadPlayerSummary` → `player_totals_summary` ∥ `player_current_elo` (fallback `player_totals` ∥ `get_current_elo`).
@@ -47,12 +48,13 @@ Resource loaders, each cached in memory (`supabase_res_<key>`) with in-flight de
 | `/` | players ∥ index ∥ active ∥ `player_monthly_summary` (previous + current month) → latest completed day's matches ∥ `player_tournament_elo` (that day). No `get_player_elo` replay. If the summary tables are missing → legacy: matches for both months + latest day ∥ `get_player_elo(those dates)` |
 | `/tournaments` | `tournament_index` |
 | `/tournament/:date` | index, active, that day's matches, player summary |
-| `/create-tournament` | active, participation (previous + current month), players |
+| `/create-tournament` | active, participation (previous + current month), players; on desktop, current player ratings for member chips |
 | `/statistics` | index + latest day, player summary (`player_totals` + `get_current_elo`), manual attendance; months on demand |
 | `/elo-charts` | index + latest day, player summary; per-player history via `get_player_elo(p_player_ids)` |
 | `/attendance` | `player_attendance` (all), manual attendance — no matches |
 | `/doodle` | viewed month's availability + changelog, that month's matches + ELO, summary, manual attendance |
-| `/logs`, `/settings` | nothing |
+| `/logs` | nothing |
+| `/settings` | players only; on a fresh session the active names populate the user dropdown and Members list |
 | `#/__full__` | full snapshot (explicit fallback only) |
 
 ## Rules

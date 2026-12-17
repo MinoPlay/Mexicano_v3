@@ -40,6 +40,8 @@ There is no round navigation (◀ Round N ▶) any more and no `viewingRound` st
   Not persisted.
 
 ### One-line court cards, full panel width
+
+Completed matches show the Elo changes of the enabled ratings (Settings → Elo Ratings) when their pre-tournament baselines are known; one rating keeps the plain badge, several are labeled.
 - Each match is ONE row, left to right: **court**, **team 1 player 1**, **team 1 player 2**,
   **team 1 score**, `vs`, **team 2 score**, **team 2 player 1**, **team 2 player 2**.
   DOM order of `.match-court`, `.match-team-name`, `.match-score-value`, `.match-vs` matches that

@@ -49,6 +49,8 @@ Replace single large `elo_history.json` with one history file per player.
 
 ## ELO Tab Read Flow
 
+- Supabase history points carry Classic Elo plus optional Score-based and Team Elo and deltas. Charts draw one line per enabled rating in each player's color, extra ratings dashed and labeled. A Classic-only snapshot does not invent other lines.
+
 - ELO tab keeps multi-select in a **single combined block** of rolling cache chips. The chip block **wraps onto multiple rows** so long names never push controls outside the viewport. The `+ Add` and `−`/remove controls are **not** in this block.
 - `+ Add` and the remove-toggle control both live in the page header, right-anchored next to the "ELO Charts" title. `+ Add` is a bigger `+` icon button; clicking it opens the typeahead there.
 - Cache chips render greyed-out when deselected and highlighted when selected; clicking a chip toggles that player in/out of the chart (selection always keeps ≥1 player). Chip stays in the block regardless of select state.

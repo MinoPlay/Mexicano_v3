@@ -65,6 +65,113 @@ function buildSortKey(match) {
   return `${match.date}.${rn}`;
 }
 
+export function calculateScoreEloDelta(teamA, teamB, scoreA, scoreB) {
+  if (scoreA === 0 && scoreB === 0) return 0;
+  if (!Number.isInteger(scoreA) || !Number.isInteger(scoreB) || scoreA < 0 || scoreB < 0 || scoreA + scoreB !== 25) {
+    throw new RangeError(`Score-based Elo requires scores totaling 25; received ${scoreA}–${scoreB}`);
+  }
+  // Use one orientation so reversing the teams cannot change midpoint rounding.
+  const reversed = scoreA > scoreB;
+  const mean = ([a, b]) => (a + b) / 2;
+  const gap = mean(teamB) - mean(teamA);
+  const expected = calculateExpectedScore(0, reversed ? -gap : gap);
+  const delta = K * (Math.min(scoreA, scoreB) / 25 - expected);
+  const cents = Math.round(Math.abs(delta) * 100);
+  return cents === 0 ? 0 : (reversed ? -1 : 1) * Math.sign(delta) * cents / 100;
+}
+
+function calculateTeamEloChanges(before, scoreA, scoreB) {
+  if (scoreA === scoreB) return [0, 0, 0, 0];
+  const [a, b, c, d] = before.map(elo => Math.round(elo * 100));
+  const aWon = scoreA > scoreB;
+  const gap = (aWon ? c + d - a - b : a + b - c - d) / 80000;
+  const unrounded = 2 * K * 100 * (1 - 1 / (1 + 10 ** gap));
+  // An equal pair needs an even cent pool to split it exactly in half.
+  const pool = a === b || c === d ? 2 * Math.round(unrounded / 2) : Math.round(unrounded);
+  if (pool === 0) return [0, 0, 0, 0];
+
+  const split = (first, second, won) => {
+    const larger = Math.round(pool / (1 + 10 ** (-Math.abs(first - second) / 80000)));
+    const smaller = pool - larger;
+    const ordered = (first < second) === won ? [larger, smaller] : [smaller, larger];
+    return ordered.map(cents => cents === 0 ? 0 : (won ? cents : -cents) / 100);
+  };
+  return [...split(a, b, aWon), ...split(c, d, !aWon)];
+}
+
+function calculateScoreEloChanges(before, scoreA, scoreB) {
+  const delta = calculateScoreEloDelta(before.slice(0, 2), before.slice(2), scoreA, scoreB);
+  const opposite = delta === 0 ? 0 : -delta;
+  return [delta, delta, opposite, opposite];
+}
+
+const ALT_ELO_CHANGES = { score: calculateScoreEloChanges, team: calculateTeamEloChanges };
+
+/** Ratings shown next to Classic Elo; each one is a separate track replayed from 1000. */
+export const ALT_ELO_TRACKS = Object.keys(ALT_ELO_CHANGES);
+
+export function altEloKeys(track) {
+  const cap = track[0].toUpperCase() + track.slice(1);
+  return {
+    elo: `${track}Elo`, previous: `previous${cap}Elo`, delta: `${track}EloDelta`,
+    column: `${track}_elo`, previousColumn: `previous_${track}_elo`,
+  };
+}
+
+export function processTrackElo(track, match, ratings) {
+  const { team1Player1Name: a, team1Player2Name: b, team2Player1Name: c, team2Player2Name: d,
+    scoreTeam1, scoreTeam2 } = match;
+  const names = [a, b, c, d];
+  if ((scoreTeam1 === 0 && scoreTeam2 === 0) || names.some(name => !name) || new Set(names).size !== 4) return null;
+  const before = names.map(name => ratings[name] ?? INITIAL_ELO);
+  const changes = ALT_ELO_CHANGES[track](before, scoreTeam1, scoreTeam2);
+  names.forEach((name, i) => { ratings[name] = Math.round((before[i] + changes[i]) * 100) / 100; });
+  return changes;
+}
+
+export function getTrackEloSnapshots(track, matches) {
+  const ratings = Object.create(null);
+  const snapshots = Object.create(null);
+  const sorted = [...matches].sort((a, b) => buildSortKey(a).localeCompare(buildSortKey(b))
+    || (a.matchOrder ?? 0) - (b.matchOrder ?? 0));
+  for (const match of sorted) {
+    if (!processTrackElo(track, match, ratings)) continue;
+    for (const name of [match.team1Player1Name, match.team1Player2Name, match.team2Player1Name, match.team2Player2Name]) {
+      (snapshots[name] ??= {})[match.date] = ratings[name];
+    }
+  }
+  return snapshots;
+}
+
+export function getScoreEloSnapshots(matches) {
+  return getTrackEloSnapshots('score', matches);
+}
+
+/** { score, team } end-of-date snapshots; a track whose history cannot be rated is null. */
+export function getAvailableAltEloSnapshots(matches) {
+  return Object.fromEntries(ALT_ELO_TRACKS.map(track => {
+    try {
+      return [track, getTrackEloSnapshots(track, matches)];
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      console.warn(`[elo] ${track} Elo history unavailable:`, error.message);
+      return [track, null];
+    }
+  }));
+}
+
+export function withAltEloProjection(eloByName, fullMatches, project, date) {
+  if (!fullMatches || !eloByName) return eloByName;
+  for (const [track, snapshots] of Object.entries(getAvailableAltEloSnapshots(fullMatches))) {
+    if (!snapshots) continue;
+    const keys = altEloKeys(track);
+    for (const [name, { elo, eloChange }] of Object.entries(project(snapshots, date) || {})) {
+      if (eloByName[name]) Object.assign(eloByName[name], { [keys.elo]: elo, [keys.delta]: eloChange });
+    }
+  }
+  return eloByName;
+}
+
 export function calculateAllEloRankings(allMatches) {
   const validMatches = allMatches.filter(m => !(m.scoreTeam1 === 0 && m.scoreTeam2 === 0));
 
@@ -174,7 +281,7 @@ export function getEloHistoryForDateRange(allMatches, fromStr, toStr) {
  * tournament's matches are processed (no full-history replay needed).
  * This is the correct approach when per-player elo_history files are available.
  */
-export function getEloHistoryForLatestTournament(allMatches, playerNames = null, seedElos = null) {
+export function getEloHistoryForLatestTournament(allMatches, playerNames = null, seedElos = null, altSummary = null) {
   const validMatches = allMatches.filter(m => !(m.scoreTeam1 === 0 && m.scoreTeam2 === 0));
   if (validMatches.length === 0) return {};
 
@@ -251,6 +358,26 @@ export function getEloHistoryForLatestTournament(allMatches, playerNames = null,
     }
   }
 
+  for (const track of altSummary ? ALT_ELO_TRACKS : []) {
+    const keys = altEloKeys(track);
+    const matches = sorted.filter(m => m.date === latestDate);
+    const baseline = resolvePreTournamentAltElo(track, altSummary, latestDate, Object.keys(historyMap));
+    if (!baseline) continue;
+    const ratings = Object.assign(Object.create(null), baseline);
+    for (const [name, points] of Object.entries(historyMap)) {
+      points[0][keys.elo] = baseline[name];
+      points[0][keys.delta] = 0;
+    }
+    for (const match of matches) {
+      if (!processTrackElo(track, match, ratings)) continue;
+      const names = [match.team1Player1Name, match.team1Player2Name, match.team2Player1Name, match.team2Player2Name];
+      for (const name of names) {
+        const points = historyMap[name];
+        const i = points.findIndex(p => p.round === match.roundNumber);
+        if (i > 0) setAltEloPoint(keys, points[i], ratings[name], points[i - 1][keys.elo]);
+      }
+    }
+  }
   return { players: historyMap, rounds: [0, ...roundNumbers] };
 }
 
@@ -406,6 +533,25 @@ export function resolvePreTournamentElo(summary, date, names) {
   return baseline;
 }
 
+export function resolvePreTournamentAltElo(track, summary, date, names) {
+  const keys = altEloKeys(track);
+  const byName = new Map((summary || []).map(p => [p.name, p]));
+  const baseline = Object.create(null);
+  for (const name of names) {
+    const entry = byName.get(name);
+    if (!entry || entry.eloDate > date) return null;
+    const elo = entry.eloDate === date ? entry[keys.previous] : entry[keys.elo];
+    if (!Number.isFinite(elo)) return null;
+    baseline[name] = elo;
+  }
+  return baseline;
+}
+
+function setAltEloPoint(keys, point, elo, previousElo) {
+  point[keys.elo] = elo;
+  if (previousElo != null) point[keys.delta] = Math.round((elo - previousElo) * 100) / 100;
+}
+
 const matchPlayerNames = (match) =>
   [match.player1, match.player2, match.player3, match.player4].map(p => p?.name);
 
@@ -430,6 +576,11 @@ function replayTournamentElo(tournament, summary) {
   const allNames = [...new Set(scored.flatMap(({ match }) => matchPlayerNames(match)))];
   const baseline = resolvePreTournamentElo(summary, tournament.tournamentDate, allNames);
   if (!baseline) return null;
+  const altRatings = {};
+  for (const track of ALT_ELO_TRACKS) {
+    const altBaseline = resolvePreTournamentAltElo(track, summary, tournament.tournamentDate, allNames);
+    if (altBaseline) altRatings[track] = { baseline: altBaseline, ratings: Object.assign(Object.create(null), altBaseline) };
+  }
 
   const players = {};
   for (const name of allNames) players[name] = { name, elo: baseline[name], history: [] };
@@ -437,7 +588,7 @@ function replayTournamentElo(tournament, summary) {
   const steps = scored.map(({ match, roundNumber }) => {
     const names = matchPlayerNames(match);
     const before = names.map(name => players[name].elo);
-    processMatchElo({
+    const matchForElo = {
       team1Player1Name: names[0],
       team1Player2Name: names[1],
       team2Player1Name: names[2],
@@ -446,23 +597,35 @@ function replayTournamentElo(tournament, summary) {
       scoreTeam2: match.team2Score,
       date: tournament.tournamentDate,
       roundNumber,
-    }, players);
-    return { match, roundNumber, names, before, after: names.map(name => players[name].elo) };
+    };
+    processMatchElo(matchForElo, players);
+    const alt = {};
+    for (const [track, { ratings }] of Object.entries(altRatings)) {
+      const changes = processTrackElo(track, matchForElo, ratings);
+      if (changes) alt[track] = { changes, after: names.map(name => ratings[name]) };
+    }
+    return { match, roundNumber, names, before, after: names.map(name => players[name].elo), alt };
   });
-  return { baseline, steps };
+  return { baseline, altRatings, steps };
 }
 
 /**
- * ELO change of each player in every completed match of a tournament, as
- * Map<match, [p1, p2, p3, p4]>. Keyed by the match object because match ids
- * repeat across rounds. Empty when a baseline is unknown.
+ * Per-match rating change of the four players for every completed match of a
+ * tournament: { classic, score, team }, each a Map<match, [p1, p2, p3, p4]>.
+ * Keyed by the match object because match ids repeat across rounds. A track is
+ * empty when its baseline is unknown.
  */
-export function calculateTournamentMatchEloChanges(tournament, summary) {
-  const changes = new Map();
-  for (const { match, before, after } of replayTournamentElo(tournament, summary)?.steps ?? []) {
-    changes.set(match, after.map((elo, i) => Math.round((elo - before[i]) * 100) / 100));
+export function calculateTournamentMatchEloTracks(tournament, summary) {
+  const tracks = { classic: new Map(), ...Object.fromEntries(ALT_ELO_TRACKS.map(track => [track, new Map()])) };
+  for (const { match, before, after, alt } of replayTournamentElo(tournament, summary)?.steps ?? []) {
+    for (const [track, { changes }] of Object.entries(alt)) tracks[track].set(match, changes);
+    tracks.classic.set(match, after.map((elo, i) => Math.round((elo - before[i]) * 100) / 100));
   }
-  return changes;
+  return tracks;
+}
+
+export function calculateTournamentMatchEloChanges(tournament, summary) {
+  return calculateTournamentMatchEloTracks(tournament, summary).classic;
 }
 
 /**
@@ -478,12 +641,23 @@ export function calculateTournamentEloProgression(tournament, summary) {
   if (!replay) return null;
 
   const players = {};
-  for (const [name, elo] of Object.entries(replay.baseline)) players[name] = [{ round: 0, elo, delta: 0 }];
-  for (const { roundNumber, names, after } of replay.steps) {
+  for (const [name, elo] of Object.entries(replay.baseline)) {
+    const point = { round: 0, elo, delta: 0 };
+    for (const [track, { baseline }] of Object.entries(replay.altRatings)) {
+      setAltEloPoint(altEloKeys(track), point, baseline[name], baseline[name]);
+    }
+    players[name] = [point];
+  }
+  for (const { roundNumber, names, after, alt } of replay.steps) {
     names.forEach((name, i) => {
       const points = players[name];
       const previous = points[points.length - 1];
-      points.push({ round: roundNumber, elo: after[i], delta: Math.round((after[i] - previous.elo) * 10) / 10 });
+      const point = { round: roundNumber, elo: after[i], delta: Math.round((after[i] - previous.elo) * 10) / 10 };
+      for (const [track, { after: altAfter }] of Object.entries(alt)) {
+        const keys = altEloKeys(track);
+        setAltEloPoint(keys, point, altAfter[i], previous[keys.elo]);
+      }
+      points.push(point);
     });
   }
 

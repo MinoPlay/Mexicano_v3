@@ -17,7 +17,8 @@ import {
 } from '../services/tournament.js';
 import { showErrorDialog } from '../components/error-dialog.js';
 import { rankPlayers } from '../services/ranking.js';
-import { calculateTournamentMatchEloChanges } from '../services/elo.js';
+import { calculateTournamentMatchEloTracks } from '../services/elo.js';
+import { eloChangeBadges } from '../components/elo.js';
 import { State } from '../state.js';
 import { Store } from '../store.js';
 import { showToast } from '../components/toast.js';
@@ -325,11 +326,11 @@ export function renderTournament(container, params) {
     };
 
     // Per-match ELO change badge sits on the inner side of the name, next to "vs"
-    const eloChanges = calculateTournamentMatchEloChanges(tournament, Store.getPlayersSummary());
-    const nameWithElo = (name, side, delta) => {
+    const eloChanges = calculateTournamentMatchEloTracks(tournament, Store.getPlayersSummary());
+    const nameWithElo = (name, side, changes, i) => {
       const label = nameWithCheck(name, side);
-      if (delta == null) return label;
-      const badge = formatEloChange(delta);
+      const badge = eloChangeBadges(changes, i, formatEloChange);
+      if (!badge) return label;
       return side === 'left' ? `${label} ${badge}` : `${badge} ${label}`;
     };
 
@@ -368,20 +369,20 @@ export function renderTournament(container, params) {
       const team1Name2 = match.player2?.name || '?';
       const team2Name1 = match.player3?.name || '?';
       const team2Name2 = match.player4?.name || '?';
-      const deltas = eloChanges.get(match) || [];
+      const changes = Object.fromEntries(Object.entries(eloChanges).map(([track, byMatch]) => [track, byMatch.get(match) || []]));
 
       html += `
         <div class="match-card ${completed ? 'completed' : ''}" data-match-idx="${idx}">
           <div class="match-court">Court ${tournament.courts?.[idx] ?? idx + 1}</div>
           <div class="match-teams">
             <div class="match-team">
-              <span class="match-team-name">${nameWithElo(team1Name1, 'left', deltas[0])}</span>
-              <span class="match-team-name">${nameWithElo(team1Name2, 'left', deltas[1])}</span>
+              <span class="match-team-name">${nameWithElo(team1Name1, 'left', changes, 0)}</span>
+              <span class="match-team-name">${nameWithElo(team1Name2, 'left', changes, 1)}</span>
             </div>
             <span class="match-vs">vs</span>
             <div class="match-team" style="text-align:right">
-              <span class="match-team-name">${nameWithElo(team2Name1, 'right', deltas[2])}</span>
-              <span class="match-team-name">${nameWithElo(team2Name2, 'right', deltas[3])}</span>
+              <span class="match-team-name">${nameWithElo(team2Name1, 'right', changes, 2)}</span>
+              <span class="match-team-name">${nameWithElo(team2Name2, 'right', changes, 3)}</span>
             </div>
           </div>
           ${completed

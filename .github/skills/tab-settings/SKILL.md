@@ -24,10 +24,12 @@ The desktop page uses `.settings-desktop` for a two-column settings layout. The 
 - Header contains the Settings title and current-user selector/avatar.
 - `renderMembersList(listEl)` renders members from `getMembers()`.
 - Current user changes call `Store.setCurrentUser(userSelect.value)`, update avatar, refresh admin visibility, and toast.
+- Both UIs load the roster through the shared `/settings` route loader, so the active players populate the dropdown even on direct entry after sign-in.
 - Member add validates non-empty, 1-50 chars, and no duplicate case-insensitively, then calls `addPlayerToPlayersJson(name)` and local `addMember(name)`.
 - Member delete calls local `removeMember(name)` after confirm.
 - Supabase Backend section shows disabled project URL and access role, admin-code input, Unlock admin, Test, and Sign out.
 - Sync icon subscribes to `onSyncStatus(updateSyncIcon)` and cleans up on next hashchange.
+- Elo Ratings checkboxes (`#elo-track-classic`, `#elo-track-score`, `#elo-track-team`, from `js/components/elo-track-settings.js`) write `Store.setEloTracks()`; the last checked box cannot be unchecked. Visible to everyone, in both layouts.
 - Logs toggle writes `Store.setLogsEnabled(logsToggle.checked)`.
 - Manual Attendance opens `showManualAttendanceDialog()`.
 - Telegram buttons call `sendTelegramTestAlert()` and `sendTournamentTestAlert()`.
@@ -37,6 +39,7 @@ The desktop page uses `.settings-desktop` for a two-column settings layout. The 
 - Current player selector/avatar in the page header.
 - Members — admin-only list, add form, and delete buttons.
 - Supabase Backend — project URL/role display, admin-code elevation, connection test, sign-out, and sync status icon.
+- Elo Ratings — which ratings (Classic, Score-based, Team) every page shows on this device; Classic only by default.
 - Enable Logs — admin-only local nav-visibility preference for the Logs route.
 - Attendance — admin-only manual no-tournament attendance dialog entry point.
 - Telegram Alerts — admin-only test alert buttons.
@@ -51,12 +54,14 @@ Local/device or session keys used directly or through Store include:
 - `mexicano_supabase_session`
 - `mexicano_access_grant`
 - `mexicano_logs_enabled`
+- `mexicano_elo_tracks` — enabled Elo ratings, e.g. `["classic","team"]`.
 - `mexicano_device_type` — kept in Store for tests/compatibility, not rendered as a Settings section.
 
 Canonical domain writes go through `js/services/backend.js`; `Store.set()` has no network side effect.
 
 ## Key Files & Symbols
 - `js/desktop/pages/settings.js` — exports `renderSettings`; local helpers `renderMembersList`, `updateAvatar`, `refreshAdminVisibility`, `refreshUserSelect`, and status setters.
+- `js/components/elo-track-settings.js` — `ELO_TRACK_SETTINGS_HTML` and `bindEloTrackSettings`, shared by both Settings renderers.
 - `js/components/manual-attendance-dialog.js` — `showManualAttendanceDialog`.
 - `js/services/backend.js` — `testConnection`, `onSyncStatus`, `getSyncStatus`, and `addPlayerToPlayersJson`.
 - `js/services/supabase.js` — `elevateAdmin`.
@@ -74,7 +79,8 @@ There are no sub-tabs. Settings is a set of sections described above, with sever
 - `.github/features/add-member.md` — member creation behavior.
 - `.github/features/manual-attendance.md` — manual attendance flow launched from Settings.
 - `.github/features/telegram-alerts.md` — Telegram test alert relay behavior.
+- `.github/features/elo-rating-system.md` — the three Elo ratings and the Elo Ratings display setting.
 - `.github/features/desktop-ui.md` — two-column Settings layout and removal of Device Type UI.
 
 ## Update Protocol
-Update this skill whenever `js/desktop/pages/settings.js` sections, admin gating, session state, manual attendance, Telegram/push controls, persistence behavior, or desktop layout changes, or when the linked feature MDs change.
+Update this skill whenever `js/desktop/pages/settings.js` or `js/pages/settings.js` sections, admin gating, session state, manual attendance, Telegram/push controls, persistence behavior, or desktop layout changes, or when the linked feature MDs change.

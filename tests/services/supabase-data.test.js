@@ -58,6 +58,7 @@ describe('Supabase domain hydration', () => {
     expect(Store.getMatches()).toEqual([{
       date: '2026-01-01',
       roundNumber: 1,
+      matchOrder: 1,
       scoreTeam1: 13,
       scoreTeam2: 10,
       team1Player1Name: 'A',
@@ -82,7 +83,7 @@ describe('Supabase domain hydration', () => {
     expect(Cache.get('elo_history_player_p3')).toEqual({
       playerId: 'p3',
       playerName: 'C',
-      points: [{ date: '2026-01-01', elo: 984.74, delta: -15.3 }],
+      points: [{ date: '2026-01-01', elo: 984.74, delta: -15.3, teamElo: 984, teamEloDelta: -16 }],
     });
     expect(Store.getTournamentsIndex()).toEqual([{
       date: '2026-01-01',
@@ -261,7 +262,7 @@ describe('Supabase domain hydration', () => {
     expect(urls.some((url) => url.includes('/rest/v1/elo_snapshots?'))).toBe(false);
   });
 
-  it.each(['#/logs', '#/settings'])('skips canonical hydration for %s', async (hash) => {
+  it('skips canonical hydration for Logs', async () => {
     Store.setSupabaseConfig({ url: 'https://example.supabase.co', anonKey: 'anon' });
     Store.setSupabaseSession({
       access_token: 'access-token',
@@ -270,8 +271,28 @@ describe('Supabase domain hydration', () => {
     });
     vi.stubGlobal('fetch', vi.fn());
 
-    await expect(supabase.pullForRoute(hash)).resolves.toBe(false);
+    await expect(supabase.pullForRoute('#/logs')).resolves.toBe(false);
 
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('loads only the active roster for the Settings dropdown on a cold start', async () => {
+    Store.setSupabaseConfig({ url: 'https://example.supabase.co', anonKey: 'anon' });
+    Store.setSupabaseSession({ access_token: 'access-token', expires_at: 9999999999 });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [
+        { id: 'p1', name: 'Alice', active: true },
+        { id: 'p2', name: 'Bob', active: false },
+        { id: 'p3', name: 'Carla', active: true },
+      ],
+    }));
+
+    expect(Store.getMembers()).toEqual([]);
+    await expect(supabase.pullForRoute('#/settings')).resolves.toBe(true);
+    expect(Store.getMembers()).toEqual(['Alice', 'Carla']);
+    await expect(supabase.pullForRoute('#/settings')).resolves.toBe(false);
+    expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/rest/v1/players']);
   });
 });

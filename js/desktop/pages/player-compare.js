@@ -6,6 +6,8 @@ import { Store } from '../../store.js';
 import { buildPlayerRows, buildHeadToHead, buildPlayerDetail } from '../../services/player-insights.js';
 import { createLineChart, paletteColor } from '../components/chart.js';
 import { formatShortDate, formStripHtml } from './players.js';
+import { getAvailableAltEloSnapshots } from '../../services/elo.js';
+import { enabledEloTracks, eloFieldKey, ELO_SHORT_LABELS } from '../../components/elo.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -24,9 +26,21 @@ export function alignEloSeries(histories) {
   return { dates, series };
 }
 
+// Classic alone keeps the plain "ELO" labels; several ratings are prefixed by name.
+function eloKpiRows() {
+  const tracks = enabledEloTracks();
+  return tracks.flatMap((track) => {
+    const key = eloFieldKey(track);
+    const deltaKey = track === 'classic' ? 'eloDelta' : `${track}EloDelta`;
+    const prefix = tracks.length === 1 && track === 'classic' ? '' : `${ELO_SHORT_LABELS[track]} `;
+    return [
+      [prefix ? `${prefix}Elo` : 'ELO', r => r[key] == null ? '—' : Math.round(r[key]), 'max'],
+      [`${prefix}Δ last 10`, r => r[deltaKey] ?? '—', 'max'],
+    ];
+  });
+}
+
 const KPI_ROWS = [
-  ['ELO', r => Math.round(r.elo), 'max'],
-  ['Δ last 10', r => r.eloDelta, 'max'],
   ['Games', r => r.games, null],
   ['Win %', r => r.winRate, 'max'],
   ['Avg points', r => r.avgPoints, 'max'],
@@ -38,7 +52,8 @@ const KPI_ROWS = [
 
 export function renderPlayerCompare(container, params = {}) {
   const matches = Store.getMatches();
-  const allRows = buildPlayerRows(matches);
+  const altSnapshots = Store.isMatchesFullyLoaded() ? getAvailableAltEloSnapshots(matches) : null;
+  const allRows = buildPlayerRows(matches, { altSnapshots });
   const rowBy = new Map(allRows.map(r => [r.name, r]));
   let names = parseCompareNames(params.p).filter(n => rowBy.has(n));
 
@@ -76,9 +91,9 @@ export function renderPlayerCompare(container, params = {}) {
 
   const colors = Object.fromEntries(names.map((n, i) => [n, paletteColor(i)]));
   const rows = names.map(n => rowBy.get(n));
-  const kpiHtml = KPI_ROWS.map(([label, fn, best]) => {
+  const kpiHtml = [...eloKpiRows(), ...KPI_ROWS].map(([label, fn, best]) => {
     const vals = rows.map(fn);
-    const top = best === 'max' ? Math.max(...vals) : null;
+    const top = best === 'max' ? Math.max(...vals.filter(Number.isFinite)) : null;
     return `<tr><th>${label}</th>${vals.map(v => `<td class="align-right num${best && v === top && rows.length > 1 ? ' pos text-bold' : ''}">${typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(1) : v}</td>`).join('')}</tr>`;
   }).join('') + `<tr><th>Form</th>${rows.map(r => `<td class="align-right">${formStripHtml(r.form)}</td>`).join('')}</tr>`;
 
@@ -118,10 +133,23 @@ export function renderPlayerCompare(container, params = {}) {
 
   body.querySelectorAll('[data-remove]').forEach(btn => btn.addEventListener('click', () => go(names.filter(n => n !== btn.dataset.remove))));
 
-  const aligned = alignEloSeries(names.map(n => ({ name: n, points: buildPlayerDetail(n, matches).eloHistory })));
+  const histories = names.map(name => ({ name, points: buildPlayerDetail(name, matches, { altSnapshots }).eloHistory }));
+  const tracks = enabledEloTracks();
+  const series = tracks.flatMap((track, n) => {
+    const key = eloFieldKey(track);
+    return alignEloSeries(histories.map(({ name, points }) => ({
+      name,
+      points: points.map(p => ({ date: p.date, elo: p[key] ?? null })),
+    }))).series.filter(s => s.values.some(Number.isFinite)).map(s => ({
+      ...s,
+      color: colors[s.label],
+      label: tracks.length > 1 ? `${s.label} · ${ELO_SHORT_LABELS[track]}` : s.label,
+      ...(n > 0 ? { dashed: true } : {}),
+    }));
+  });
   chart = createLineChart(body.querySelector('#compare-elo'), {
-    xLabels: aligned.dates,
-    series: aligned.series.map(s => ({ ...s, color: colors[s.label] })),
+    xLabels: alignEloSeries(histories).dates,
+    series,
     height: 360,
     formatX: formatShortDate,
   });

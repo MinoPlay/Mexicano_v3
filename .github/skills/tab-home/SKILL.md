@@ -15,6 +15,8 @@ The Home tab is the desktop dashboard for route `/`. It is available to all user
 The page is implemented by `renderHome(container, params)` in `js/desktop/pages/home.js` and registered in `js/desktop/ui.js` as `'/'`. Player names in dashboard tables link to the Players hub with `#/players?p=<name>`.
 
 ## Rules / Logic
+
+Both Home tables show the enabled ratings and their deltas. Desktop movers are ordered by the first enabled rating's change and list the other enabled ratings beside it. Score-based and Team month deltas use the rating before the month's first tournament. Which ratings appear is chosen in Settings → Elo Ratings (default Classic only; see `elo-rating-system.md`).
 - Routing is registered in `js/desktop/ui.js`: route `'/'` maps to `renderHome`.
 - `renderHome(container, params)` is the exported page renderer. `params` is not used.
 - The page reads the active tournament with `getActiveTournament()`, then suppresses it if `Store.getTournamentsIndex()` already marks the same `tournamentDate` as complete. This prevents stale `active_tournament` localStorage data from appearing as live.

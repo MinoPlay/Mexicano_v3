@@ -2,6 +2,7 @@ import { createTournament, startTournament, triggerNewTournamentDayFile, trigger
 import { getRecentMembers } from '../../services/members.js';
 import { showToast } from '../../components/toast.js';
 import { Store } from '../../store.js';
+import { enabledEloTracks, eloFieldKey, eloText } from '../../components/elo.js';
 
 const PLAYER_COUNTS = [4, 8, 12, 16];
 
@@ -113,17 +114,19 @@ export function renderCreateTournament(container, params = {}) {
   datalist.innerHTML = members.map(m => `<option value="${m}">`).join('');
 
   const poolEl = container.querySelector('#member-pool');
-  const eloByName = new Map(Store.getPlayersSummary().map(p => [String(p.name || '').toLowerCase(), p.elo]));
-  const poolMembers = [...members].sort((a, b) => (eloByName.get(b.toLowerCase()) ?? 0) - (eloByName.get(a.toLowerCase()) ?? 0) || a.localeCompare(b));
+  const eloByName = new Map(Store.getPlayersSummary().map(p => [String(p.name || '').toLowerCase(), p]));
+  const sortKey = eloFieldKey(enabledEloTracks()[0]);
+  const ratingOf = (name) => eloByName.get(name.toLowerCase())?.[sortKey] ?? 0;
+  const poolMembers = [...members].sort((a, b) => ratingOf(b) - ratingOf(a) || a.localeCompare(b));
 
   function renderPool() {
     if (!poolEl) return;
     if (!poolMembers.length) { poolEl.innerHTML = '<p class="text-sm text-secondary">No recent members</p>'; return; }
     const taken = new Set(playerInputs.map(inp => inp.value.trim().toLowerCase()).filter(Boolean));
     poolEl.innerHTML = poolMembers.map(m => {
-      const elo = eloByName.get(m.toLowerCase());
+      const player = eloByName.get(m.toLowerCase());
       const isTaken = taken.has(m.toLowerCase());
-      return `<button class="chip${isTaken ? ' selected' : ''}" data-member="${esc(m)}" ${isTaken ? 'title="Already in lineup"' : ''}>${esc(m)}${elo != null ? ` <span class="text-xs text-secondary">${Math.round(elo)}</span>` : ''}</button>`;
+      return `<button class="chip${isTaken ? ' selected' : ''}" data-member="${esc(m)}" ${isTaken ? 'title="Already in lineup"' : ''}>${esc(m)}${player ? ` <span class="text-xs text-secondary">${eloText(player)}</span>` : ''}</button>`;
     }).join('');
   }
 

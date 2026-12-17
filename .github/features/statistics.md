@@ -7,6 +7,8 @@ Each filter uses a pre-computed or once-per-hydration projection.
 
 ## Filter → Data Source Mapping
 
+All Time, Monthly, and Per-Date tables show the enabled Elo ratings (Settings → Elo Ratings) without changing sorting. Use each rating's own baseline; embedded legacy match ratings supply only Classic.
+
 | Filter | Source file | Store key | Notes |
 |--------|------------|-----------|-------|
 | **All Time** | `players.json` | `players_summary` | Authoritative all-time stats; generated after every tournament |

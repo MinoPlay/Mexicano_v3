@@ -6,6 +6,7 @@ import {
 import { Store } from '../store.js';
 import { getMembers } from '../services/members.js';
 import { pullEloHistoryForPlayerIds, getCachedEloHistoryForPlayerIds } from '../services/backend.js';
+import { buildEloDatasets as buildDatasets } from '../components/elo.js';
 
 // ─── Color Generator ───
 
@@ -130,6 +131,7 @@ function drawLineChart(canvas, datasets, options = {}) {
     if (ds.data.length === 0) return;
     ctx.strokeStyle = ds.color;
     ctx.lineWidth = 2.5;
+    ctx.setLineDash(ds.dashed ? [6, 4] : []);
     ctx.beginPath();
 
     ds.data.forEach((pt, idx) => {
@@ -149,6 +151,7 @@ function drawLineChart(canvas, datasets, options = {}) {
       }
     });
     ctx.stroke();
+    ctx.setLineDash([]);
 
     // Dots
     ds.data.forEach(pt => {
@@ -364,27 +367,6 @@ function filterHistoryToSelected(history, selectedNames) {
   }
 }
 
-// ─── Build datasets ───
-
-function buildDatasets(history, colorMap, labelFn) {
-  const players = Object.keys(history.players || {});
-  const xKeys = history.dates || history.rounds || [];
-
-  return players.map(name => ({
-    label: name,
-    color: colorMap[name] || '#888',
-    data: (history.players[name] || []).map(pt => {
-      const keyVal = pt.date !== undefined ? pt.date : pt.round;
-      return {
-        x: xKeys.indexOf(keyVal),
-        y: pt.elo,
-        delta: pt.delta ?? 0,
-        label: labelFn(pt),
-      };
-    }),
-  }));
-}
-
 function formatDateShort(dateStr) {
   try {
     return new Date(dateStr + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -573,7 +555,7 @@ function mergePlayerHistoryFiles(files) {
     if (!file?.playerName || !Array.isArray(file.points)) continue;
     const points = file.points
       .filter(p => p?.date && p.elo != null)
-      .map(p => ({ date: p.date, elo: p.elo, delta: p.delta ?? 0 }))
+      .map(p => ({ ...p, delta: p.delta ?? 0 }))
       .sort((a, b) => a.date.localeCompare(b.date));
     players[file.playerName] = points;
     points.forEach(p => dateSet.add(p.date));
@@ -1078,7 +1060,7 @@ export function renderEloCharts(container, params = {}) {
       }
 
       const history = getEloHistoryForLatestTournament(
-        allMatches, [...selectedMembers], Object.keys(seedElos).length ? seedElos : null
+        allMatches, [...selectedMembers], Object.keys(seedElos).length ? seedElos : null, playersSummary
       );
       filterHistoryToMembers(history);
       filterHistoryToSelected(history, selectedMembers);

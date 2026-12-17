@@ -335,6 +335,23 @@ describe('route-scoped Supabase reads', () => {
     expect(requested('/rest/v1/doodle_availability?')).toHaveLength(0);
   });
 
+  it('hydrates separate Score-based values for rankings, history and the Home month', async () => {
+    const [day] = ELO_ROWS.filter(row => row.player_id === 'p1' && row.tournament_date === '2026-09-24');
+    const score = { score_elo: 998.35, previous_score_elo: 1000 };
+    vi.stubGlobal('fetch', backendMock({
+      '/rest/v1/player_current_elo?': () => respond([{ ...day, ...score }]),
+      '/rest/v1/player_tournament_elo?': () => respond([{ ...day, ...score }]),
+      '/rest/v1/player_monthly_summary?': () => respond(MONTHLY_ROWS.map(row => ({ ...row, ...score }))),
+    }));
+
+    await supabase.pullForRoute('#/statistics');
+    await supabase.loadEloHistory(['p1']);
+    await supabase.pullForRoute('#/');
+    expect(Store.getPlayersSummary()[0]).toMatchObject({ elo: 1030.56, scoreElo: 998.35, previousScoreElo: 1000 });
+    expect(Cache.get('elo_history_player_p1').points[0]).toMatchObject({ elo: 1030.56, scoreElo: 998.35, scoreEloDelta: -1.65 });
+    expect(Store.getMonthlyOverview('2026-09')[0]).toMatchObject({ scoreElo: 998.35, previousScoreElo: 1000 });
+  });
+
   it('Statistics reads precomputed totals and current ELO, never replays ELO or scans matches', async () => {
     vi.stubGlobal('fetch', backendMock());
 

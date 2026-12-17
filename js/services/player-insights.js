@@ -67,7 +67,7 @@ function placementsByDate(sorted) {
   return out;
 }
 
-export function buildPlayerRows(matches, { recentTournaments = 10, formGames = 10, sparkPoints = 20 } = {}) {
+export function buildPlayerRows(matches, { recentTournaments = 10, formGames = 10, sparkPoints = 20, altSnapshots } = {}) {
   const sorted = validSorted(matches);
   if (!sorted.length) return [];
   const { players, dates, endOfDate } = runElo(sorted);
@@ -112,10 +112,23 @@ export function buildPlayerRows(matches, { recentTournaments = 10, formGames = 1
     for (const d of dates) {
       if (a.dates.has(d)) perDate.push(endOfDate.get(d).get(name));
     }
+    const alt = {};
+    for (const [track, snapshots] of Object.entries(altSnapshots || {})) {
+      const entries = Object.entries(snapshots?.[name] || {});
+      const elo = entries.at(-1)?.[1];
+      if (elo == null) continue;
+      const startAltElo = entries.findLast(([date]) => date < windowDates[0])?.[1] ?? INITIAL_ELO;
+      Object.assign(alt, {
+        [`${track}Elo`]: elo,
+        [`${track}EloDelta`]: r2(elo - startAltElo),
+        [`${track}Spark`]: entries.slice(-sparkPoints).map(([, value]) => value),
+      });
+    }
     return {
       name,
       elo: r2(p.elo),
       eloDelta: playedInWindow ? r2(p.elo - startElo) : 0,
+      ...alt,
       tournaments: a.dates.size,
       games: a.games,
       wins: a.wins,
@@ -145,7 +158,7 @@ function pickBy(list, minGames, key, dir) {
   });
 }
 
-export function buildPlayerDetail(name, matches, { minGames = 3, recent = 15 } = {}) {
+export function buildPlayerDetail(name, matches, { minGames = 3, recent = 15, altSnapshots } = {}) {
   const sorted = validSorted(matches);
   const mine = sorted.filter(m => involvesPlayer(m, name));
   const partners = calculatePartnershipStats(name, sorted).sort((a, b) => b.winRate - a.winRate || b.gamesPlayed - a.gamesPlayed);
@@ -153,7 +166,12 @@ export function buildPlayerDetail(name, matches, { minGames = 3, recent = 15 } =
 
   const { dates, endOfDate } = runElo(sorted);
   const myDates = new Set(mine.map(m => m.date));
-  const eloHistory = dates.filter(d => myDates.has(d)).map(d => ({ date: d, elo: r2(endOfDate.get(d).get(name)) }));
+  const eloHistory = dates.filter(d => myDates.has(d)).map(d => ({
+    date: d, elo: r2(endOfDate.get(d).get(name)),
+    ...Object.fromEntries(Object.entries(altSnapshots || {})
+      .filter(([, snapshots]) => snapshots?.[name]?.[d] != null)
+      .map(([track, snapshots]) => [`${track}Elo`, snapshots[name][d]])),
+  }));
 
   const placements = placementsByDate(sorted);
   const tournaments = [...myDates].sort((a, b) => b.localeCompare(a)).map(date => {

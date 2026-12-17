@@ -6,7 +6,7 @@ import { Store } from '../store.js';
 import { Cache } from '../cache.js';
 import { State } from '../state.js';
 import { rankPlayers } from './ranking.js';
-import { calculateAllEloRankings, processMatchElo } from './elo.js';
+import { calculateAllEloRankings, processMatchElo, processTrackElo, resolvePreTournamentAltElo, ALT_ELO_TRACKS, altEloKeys } from './elo.js';
 import { logRoundResult } from './round-log.js';
 import { cancelPendingSync, pushTournamentDayFile, readDayMatches, pushCompletedTournament, dispatchConfirmAttendance, FAST_TIMEOUTS } from './backend.js';
 import { isMatchComplete, isRoundComplete, recalculateAllPlayerStats } from './tournament-shape.js';
@@ -456,7 +456,7 @@ export async function runTournamentCompletion(tournament, report = () => {}) {
  * tournament date those values belong to); everyone else is untouched. Players
  * missing from the summary are appended.
  */
-export function applyTournamentEloToSummary(summary, playerNames, eloBefore, eloAfter, date) {
+export function applyTournamentEloToSummary(summary, playerNames, eloBefore, eloAfter, date, altElo = {}) {
   const result = (summary || []).map(p => ({ ...p }));
   const byName = new Map(result.map(p => [p.name, p]));
   for (const name of playerNames || []) {
@@ -469,7 +469,21 @@ export function applyTournamentEloToSummary(summary, playerNames, eloBefore, elo
       existing.previousElo = previousElo;
       existing.eloDate = date;
     } else {
-      result.push({ id: null, name, elo, previousElo, eloDate: date });
+      const entry = { id: null, name, elo, previousElo, eloDate: date };
+      byName.set(name, entry);
+      result.push(entry);
+    }
+    const entry = byName.get(name);
+    for (const track of ALT_ELO_TRACKS) {
+      const keys = altEloKeys(track);
+      const { before, after } = altElo[track] || {};
+      if (after?.[name] != null) {
+        entry[keys.elo] = after[name];
+        entry[keys.previous] = before[name];
+      } else {
+        delete entry[keys.elo];
+        delete entry[keys.previous];
+      }
     }
   }
   return result;
@@ -501,6 +515,13 @@ async function finalizeCompletedTournament(tournament, onProgress) {
 
   // Process rounds in order to chain ELO correctly
   const sortedRounds = [...tournament.rounds].sort((a, b) => a.roundNumber - b.roundNumber);
+  const scoredNames = [...new Set(sortedRounds.flatMap(round => round.matches.filter(isMatchComplete)
+    .flatMap(match => [match.player1.name, match.player2.name, match.player3.name, match.player4.name])))];
+  const altElo = {};
+  for (const track of ALT_ELO_TRACKS) {
+    const before = resolvePreTournamentAltElo(track, Store.getPlayersSummary(), tournament.tournamentDate, scoredNames);
+    if (before) altElo[track] = { before, after: Object.assign(Object.create(null), before) };
+  }
   for (const round of sortedRounds) {
     for (const match of round.matches) {
       if (!isMatchComplete(match)) continue;
@@ -515,6 +536,7 @@ async function finalizeCompletedTournament(tournament, onProgress) {
         roundNumber: round.roundNumber,
       };
       processMatchElo(matchForElo, playerStates);
+      for (const [track, { after }] of Object.entries(altElo)) processTrackElo(track, matchForElo, after);
       match._eloAfter = {
         p1: playerStates[match.player1.name]?.elo,
         p2: playerStates[match.player2.name]?.elo,
@@ -532,6 +554,7 @@ async function finalizeCompletedTournament(tournament, onProgress) {
       const entity = {
         date: tournament.tournamentDate,
         roundNumber: round.roundNumber,
+        matchOrder: i + 1,
         team1Player1Name: match.player1.name,
         team1Player2Name: match.player2.name,
         team2Player1Name: match.player3.name,
@@ -576,6 +599,7 @@ async function finalizeCompletedTournament(tournament, onProgress) {
     eloBefore,
     eloAfter,
     tournament.tournamentDate,
+    altElo,
   ));
 
   // Snapshot the post-tournament ELO (and its pre-tournament baseline) so a

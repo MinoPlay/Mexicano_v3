@@ -13,6 +13,7 @@ exported from that module and reused as-is. There is no second chart implementat
 ## Behaviour
 
 ### Data — `calculateTournamentEloProgression(tournament, summary)` (`js/services/elo.js`)
+- When all players' Score-based or Team baselines are known, the same replay adds `scoreElo`/`scoreEloDelta` or `teamElo`/`teamEloDelta` to the chart points. The chart draws one line per enabled rating (extra ratings dashed). Baselines never use Classic Elo.
 - Same shape as `getEloHistoryForLatestTournament`:
   `{ players: { name: [{ round, elo, delta }] }, rounds: [0, ...] }`.
 - **Round 0** = pre-tournament ELO from `resolvePreTournamentElo` (the baseline of the match ELO

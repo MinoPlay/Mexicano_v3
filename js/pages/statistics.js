@@ -1,5 +1,6 @@
 import { calculatePlayerStatistics, getMonthsForAttendanceFilter, computeAttendance, getPlayerAttendanceDates, formatRecentResults } from '../services/statistics.js';
-import { calculateAllEloRankings, getEloSnapshots, getEloForDate, getEloForMonth, getEloFromEmbeddedMatches } from '../services/elo.js';
+import { calculateAllEloRankings, getEloSnapshots, getEloForDate, getEloForMonth, getEloFromEmbeddedMatches, getAvailableAltEloSnapshots, withAltEloProjection, ALT_ELO_TRACKS, altEloKeys } from '../services/elo.js';
+import { altEloStats, altEloSinceStart, latestAltEloStats, eloText, eloHeader, appendAltEloDeltas } from '../components/elo.js';
 import { Store } from '../store.js';
 import { getLatestCompleteTournamentDate } from '../services/tournament.js';
 import { drawBarChart } from '../components/chart.js';
@@ -125,6 +126,7 @@ function overviewToStats(overview, prevOverview = []) {
       winRate: totalMatches > 0 ? Math.round((p.wins / totalMatches) * 100 * 100) / 100 : 0,
       elo,
       eloChange,
+      ...altEloStats(p),
       change: 0,
       tightWins: 0,
       solidWins: 0,
@@ -185,7 +187,7 @@ export function renderSortableTable(container, stats, onPlayerClick, columns = S
     const headerRow = document.createElement('tr');
     columns.forEach((col, colIdx) => {
       const th = document.createElement('th');
-      th.textContent = col.label;
+      th.textContent = col.key === 'elo' ? eloHeader(col.label) : col.label;
       th.className = col.cls || '';
       th.style.position = 'relative';
       if (col.key === sortCol) {
@@ -278,7 +280,7 @@ export function renderSortableTable(container, stats, onPlayerClick, columns = S
           else if (winRate < 35) td.classList.add('win-poor');
           else td.classList.add('win-moderate');
         } else if (col.key === 'elo') {
-          td.textContent = row[col.key] == null ? '—' : Math.round(row[col.key]);
+          td.textContent = eloText(row);
         } else if (col.key === 'eloChange') {
           if (row[col.key] == null) {
             td.textContent = '—';
@@ -291,6 +293,7 @@ export function renderSortableTable(container, stats, onPlayerClick, columns = S
             if (rounded > 0) td.style.color = 'var(--color-success, #22c55e)';
             else if (rounded < 0) td.style.color = 'var(--color-danger, #ef4444)';
           }
+          appendAltEloDeltas(td, row);
         } else {
           td.textContent = row[col.key] ?? '';
         }
@@ -409,7 +412,7 @@ export function showPlayerProfile(playerName) {
     columns.forEach(col => {
       const th = document.createElement('th');
       th.className = col.cls || '';
-      th.textContent = col.label;
+      th.textContent = col.key === 'elo' ? eloHeader(col.label) : col.label;
       if (col.sortable === false) { hr.appendChild(th); return; }
       if (sortState.col === col.key) th.classList.add(sortState.dir === 'asc' ? 'sort-asc' : 'sort-desc');
       th.addEventListener('click', () => onSort(col.key));
@@ -503,7 +506,7 @@ export function showPlayerProfile(playerName) {
 
 // ─── Shared ELO helpers (used by both statistics page and tournament leaderboard) ───
 
-export function attachEloFromSummary(stats, mode) {
+export function attachEloFromSummary(stats, mode, targetDate) {
   const summary = Store.getPlayersSummary();
   if (summary.length === 0) return;
   const summaryMap = {};
@@ -512,6 +515,9 @@ export function attachEloFromSummary(stats, mode) {
     const p = summaryMap[stat.name];
     if (!p) continue;
     stat.elo = p.elo;
+    if (!targetDate || !p.eloDate || p.eloDate === targetDate) {
+      Object.assign(stat, mode === 'alltime' ? altEloSinceStart(p) : altEloStats(p));
+    }
     if (mode === 'alltime') {
       stat.eloChange = Math.round((p.elo - 1000) * 100) / 100;
     } else {
@@ -520,12 +526,17 @@ export function attachEloFromSummary(stats, mode) {
   }
 }
 
-export function attachEloFromSnapshots(stats, eloMap) {
+export function attachEloFromSnapshots(stats, eloMap, scoreOnly = false) {
   for (const stat of stats) {
     const data = eloMap[stat.name];
+    if (scoreOnly) {
+      Object.assign(stat, { ...altEloStats(data), ...altEloStats(stat) });
+      continue;
+    }
     if (data) {
       stat.elo = data.elo;
       stat.eloChange = data.eloChange;
+      Object.assign(stat, altEloStats(data));
     } else {
       stat.elo = null;
       stat.eloChange = null;
@@ -533,7 +544,7 @@ export function attachEloFromSnapshots(stats, eloMap) {
   }
 }
 
-export async function attachEloFromPlayerHistoryFiles(stats, targetDate) {
+export async function attachEloFromPlayerHistoryFiles(stats, targetDate, scoreOnly = false) {
   const summary = Store.getPlayersSummary();
   if (!summary.length) return;
 
@@ -555,16 +566,17 @@ export async function attachEloFromPlayerHistoryFiles(stats, targetDate) {
       if (!file.playerName || !Array.isArray(file.points)) continue;
       const point = file.points.find(p => p.date === targetDate);
       if (point) {
-        eloAtDate[file.playerName] = { elo: point.elo, eloChange: point.delta ?? null };
+        eloAtDate[file.playerName] = { elo: point.elo, eloChange: point.delta ?? null, ...altEloStats(point) };
       }
     }
 
     for (const stat of stats) {
       const data = eloAtDate[stat.name];
-      if (data) {
+      if (data && !scoreOnly) {
         stat.elo = data.elo;
         stat.eloChange = data.eloChange;
       }
+      if (data) Object.assign(stat, { ...altEloStats(data), ...altEloStats(stat) });
     }
   } catch { /* no-op: fallback handles it */ }
 }
@@ -589,21 +601,23 @@ export async function renderDayStatsInto(container, matches, targetDate, isLates
   }
 
   if (isLatest) {
-    attachEloFromSummary(stats, 'latest');
+    attachEloFromSummary(stats, 'latest', targetDate);
   }
 
   const needsElo = stats.some(s => s.elo == null);
-  if (needsElo) {
+  const needsAltElo = ALT_ELO_TRACKS.map(track => altEloKeys(track).elo)
+    .some(key => Store.getPlayersSummary().some(p => p[key] != null) && stats.some(s => s[key] == null));
+  if (needsElo || needsAltElo) {
     if (Store.isMatchesFullyLoaded()) {
       const freshMatches = Store.getMatches();
       if (freshMatches.length > 0) {
         const { snapshots } = getEloSnapshots(freshMatches);
-        const eloMap = getEloForDate(snapshots, targetDate);
-        attachEloFromSnapshots(stats, eloMap);
+        const eloMap = withAltEloProjection(getEloForDate(snapshots, targetDate), freshMatches, getEloForDate, targetDate);
+        attachEloFromSnapshots(stats, eloMap, !needsElo);
       }
     } else {
       container.innerHTML = '<p class="text-center mt-lg">🎾 Loading…</p>';
-      await attachEloFromPlayerHistoryFiles(stats, targetDate);
+      await attachEloFromPlayerHistoryFiles(stats, targetDate, !needsElo);
       if (stats.some(s => s.elo == null)) {
         attachEloFromEmbeddedMatchData(stats, matches, targetDate);
       }
@@ -794,6 +808,7 @@ export function renderStatistics(container, params = {}) {
             average: p.average || 0,
             winRate: totalMatches > 0 ? Math.round((p.wins / totalMatches) * 100 * 100) / 100 : 0,
             elo: p.elo,
+            ...altEloSinceStart(p),
             eloChange: Math.round(((p.elo ?? 1000) - 1000) * 100) / 100,
             change: 0,
             tightWins: 0,
@@ -817,9 +832,11 @@ export function renderStatistics(container, params = {}) {
         return;
       }
       const { rankings } = calculateAllEloRankings(allMatches);
+      const altSnapshots = Store.isMatchesFullyLoaded() ? getAvailableAltEloSnapshots(allMatches) : null;
       const eloMap = {};
       rankings.forEach(r => {
-        eloMap[r.name] = { elo: r.elo, eloChange: Math.round((r.elo - 1000) * 100) / 100 };
+        eloMap[r.name] = { elo: r.elo, eloChange: Math.round((r.elo - 1000) * 100) / 100,
+          ...latestAltEloStats(altSnapshots, r.name) };
       });
       attachEloFromSnapshots(stats, eloMap);
       renderSortableTable(tableContainer, stats, name => showPlayerProfile(name));
@@ -856,7 +873,8 @@ export function renderStatistics(container, params = {}) {
         const availableMatches = Store.getMatches();
         if (availableMatches.length > 0) {
           const { snapshots } = getEloSnapshots(availableMatches);
-          const eloMap = getEloForMonth(snapshots, activeFilter);
+          const eloMap = withAltEloProjection(getEloForMonth(snapshots, activeFilter),
+            Store.isMatchesFullyLoaded() ? availableMatches : null, getEloForMonth, activeFilter);
           attachEloFromSnapshots(stats, eloMap);
         }
       }

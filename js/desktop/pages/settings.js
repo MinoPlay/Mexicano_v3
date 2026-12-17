@@ -1,6 +1,7 @@
 import { Store } from '../../store.js';
 import { getMembers, addMember, removeMember } from '../../services/members.js';
 import { showToast } from '../../components/toast.js';
+import { ELO_TRACK_SETTINGS_HTML, bindEloTrackSettings } from '../../components/elo-track-settings.js';
 import { testConnection, onSyncStatus, getSyncStatus, addPlayerToPlayersJson } from '../../services/backend.js';
 import { isInstalled } from '../../components/install-prompt.js';
 import { sendTelegramTestAlert, sendTournamentTestAlert } from '../../services/telegram.js';
@@ -79,6 +80,8 @@ export function renderSettings(container, params) {
         </details>
       </div>
 
+${ELO_TRACK_SETTINGS_HTML}
+
       <!-- Logs -->
       <div class="settings-section" id="logs-section">
         <label class="settings-toggle-row" style="cursor:pointer;">
@@ -149,6 +152,8 @@ export function renderSettings(container, params) {
     if (telegramSection) telegramSection.style.display = isAdmin ? '' : 'none';
   }
   refreshAdminVisibility();
+
+  bindEloTrackSettings(container);
 
   // Logs enable/disable toggle
   const logsToggle = container.querySelector('#logs-enabled-toggle');

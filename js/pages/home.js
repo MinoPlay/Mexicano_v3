@@ -1,7 +1,8 @@
 import { Store } from '../store.js';
 import { Cache } from '../cache.js';
 import { State } from '../state.js';
-import { calculateAllEloRankings, getEloSnapshots, getEloForDate } from '../services/elo.js';
+import { calculateAllEloRankings, getEloSnapshots, getEloForDate, withAltEloProjection } from '../services/elo.js';
+import { altEloStats, eloText, eloHeader, appendAltEloDeltas } from '../components/elo.js';
 import { getLatestCompleteTournamentDate, getActiveTournament, confirmAttendanceAndPush } from '../services/tournament.js';
 import { getMembers } from '../services/members.js';
 import { calculatePlayerStatistics } from '../services/statistics.js';
@@ -75,6 +76,7 @@ function overviewToStats(overview, prevOverview = []) {
       winRate: totalMatches > 0 ? Math.round((p.wins / totalMatches) * 100 * 100) / 100 : 0,
       elo,
       eloChange,
+      ...altEloStats(p),
     };
   });
 }
@@ -115,15 +117,17 @@ export function renderHome(container, params) {
         const p = summaryMap[stat.name];
         if (p) {
           stat.elo = p.elo;
+          if (!p.eloDate || p.eloDate === latestDate) Object.assign(stat, altEloStats(p));
           stat.eloChange = Math.round(((p.elo ?? 1000) - (p.previousElo ?? 1000)) * 100) / 100;
         }
       }
     } else if (matches.length > 0) {
       const { snapshots } = getEloSnapshots(matches);
-      const eloMap = getEloForDate(snapshots, latestDate) || {};
+      const eloMap = withAltEloProjection(getEloForDate(snapshots, latestDate),
+        Store.isMatchesFullyLoaded() ? Store.getMatches() : null, getEloForDate, latestDate);
       for (const stat of stats) {
         const d = eloMap[stat.name];
-        if (d) { stat.elo = d.elo; stat.eloChange = d.eloChange; }
+        if (d) Object.assign(stat, d);
       }
     }
   }
@@ -222,7 +226,7 @@ export function renderHome(container, params) {
       { key: 'pts',    label: 'PTS',  sort: 'pts' },
       { key: 'avg',    label: 'AVG',  sort: 'avg' },
       { key: 'win',    label: 'WIN',  sort: 'win' },
-      { key: 'elo',    label: 'ELO',  sort: 'elo' },
+      { key: 'elo',    label: eloHeader('ELO'),  sort: 'elo' },
       { key: 'change', label: 'Δ',    sort: 'change' },
     ];
 
@@ -317,7 +321,7 @@ export function renderHome(container, params) {
       const tdElo = document.createElement('td');
       tdElo.className = 'num-cell';
       tdElo.style.fontWeight = 'var(--font-weight-semibold)';
-      tdElo.textContent = elo;
+      tdElo.textContent = eloText(stat, { classic: elo });
       tr.appendChild(tdElo);
 
       // Δ ELO change
@@ -327,6 +331,7 @@ export function renderHome(container, params) {
       if (eloChange > 0) tdChange.style.color = 'var(--color-success)';
       else if (eloChange < 0) tdChange.style.color = 'var(--color-danger)';
       else tdChange.style.color = 'var(--text-tertiary)';
+      appendAltEloDeltas(tdChange, stat);
       tr.appendChild(tdChange);
 
       tbody.appendChild(tr);
@@ -348,7 +353,7 @@ export function renderHome(container, params) {
       { key: 'pts',    label: 'PTS',  sort: 'pts' },
       { key: 'avg',    label: 'AVG',  sort: 'avg' },
       { key: 'win',    label: 'WIN',  sort: 'win' },
-      { key: 'elo',    label: 'ELO',  sort: 'elo' },
+      { key: 'elo',    label: eloHeader('ELO'),  sort: 'elo' },
       { key: 'change', label: 'Δ',    sort: 'change' },
     ];
 
@@ -455,7 +460,7 @@ export function renderHome(container, params) {
       const tdElo = document.createElement('td');
       tdElo.className = 'num-cell';
       tdElo.style.fontWeight = 'var(--font-weight-semibold)';
-      tdElo.textContent = elo;
+      tdElo.textContent = eloText(stat, { classic: elo });
       tr.appendChild(tdElo);
 
       const tdChange = document.createElement('td');
@@ -464,6 +469,7 @@ export function renderHome(container, params) {
       if (eloChange > 0) tdChange.style.color = 'var(--color-success)';
       else if (eloChange < 0) tdChange.style.color = 'var(--color-danger)';
       else tdChange.style.color = 'var(--text-tertiary)';
+      appendAltEloDeltas(tdChange, stat);
       tr.appendChild(tdChange);
 
       tbody.appendChild(tr);

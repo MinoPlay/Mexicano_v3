@@ -70,6 +70,8 @@ Both UIs ship from the same commit, use the same Supabase production data and sh
 - `sparklineSvg(values, {width, height, color})` → inline `<svg>` string ('' if <2 points).
 
 ## Player insights (`js/services/player-insights.js`)
+
+Players and Compare show the enabled Elo ratings (Settings → Elo Ratings): current values, recent deltas, and history. Score-based and Team values replay only when full match history is loaded; default player ranking remains Classic.
 Zero-zero matches (0-0) ignored everywhere (same as statistics service).
 - `buildPlayerRows(matches, { recentTournaments = 10, formGames = 10, sparkPoints = 20 })` → one row per player:
   `name, elo, eloDelta (ELO change over last `recentTournaments` tournament dates played by anyone;

@@ -7,6 +7,9 @@ import { Store } from '../../store.js';
 import { fontPx } from '../components/chart.js';
 import { getMembers } from '../../services/members.js';
 import { pullEloHistoryForPlayerIds, getCachedEloHistoryForPlayerIds } from '../../services/backend.js';
+import { buildEloDatasets as buildDatasets, altEloStats, eloText, eloHeader, enabledEloTracks, trackValue } from '../../components/elo.js';
+
+export { buildDatasets };
 
 // ─── Color Generator ───
 
@@ -131,6 +134,7 @@ export function drawLineChart(canvas, datasets, options = {}) {
     if (ds.data.length === 0) return;
     ctx.strokeStyle = ds.color;
     ctx.lineWidth = 2.5;
+    ctx.setLineDash(ds.dashed ? [6, 4] : []);
     ctx.beginPath();
 
     ds.data.forEach((pt, idx) => {
@@ -150,6 +154,7 @@ export function drawLineChart(canvas, datasets, options = {}) {
       }
     });
     ctx.stroke();
+    ctx.setLineDash([]);
 
     // Dots
     ds.data.forEach(pt => {
@@ -365,27 +370,6 @@ function filterHistoryToSelected(history, selectedNames) {
   }
 }
 
-// ─── Build datasets ───
-
-export function buildDatasets(history, colorMap, labelFn) {
-  const players = Object.keys(history.players || {});
-  const xKeys = history.dates || history.rounds || [];
-
-  return players.map(name => ({
-    label: name,
-    color: colorMap[name] || '#888',
-    data: (history.players[name] || []).map(pt => {
-      const keyVal = pt.date !== undefined ? pt.date : pt.round;
-      return {
-        x: xKeys.indexOf(keyVal),
-        y: pt.elo,
-        delta: pt.delta ?? 0,
-        label: labelFn(pt),
-      };
-    }),
-  }));
-}
-
 function formatDateShort(dateStr) {
   try {
     return new Date(dateStr + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -574,7 +558,7 @@ function mergePlayerHistoryFiles(files) {
     if (!file?.playerName || !Array.isArray(file.points)) continue;
     const points = file.points
       .filter(p => p?.date && p.elo != null)
-      .map(p => ({ date: p.date, elo: p.elo, delta: p.delta ?? 0 }))
+      .map(p => ({ ...p, delta: p.delta ?? 0 }))
       .sort((a, b) => a.date.localeCompare(b.date));
     players[file.playerName] = points;
     points.forEach(p => dateSet.add(p.date));
@@ -742,16 +726,17 @@ function getLatestTournamentDateForSelection(allMatches, selectedNames = []) {
 
 function renderRankingTable(summary) {
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const primary = enabledEloTracks()[0];
   const rows = (summary || [])
     .filter(p => p && p.name && Number.isFinite(Number(p.elo)))
-    .map(p => ({ name: p.name, elo: Number(p.elo), delta: p.previousElo != null ? Number(p.elo) - Number(p.previousElo) : null }))
-    .sort((a, b) => b.elo - a.elo);
+    .map(p => ({ name: p.name, elo: Number(p.elo), delta: p.previousElo != null ? Number(p.elo) - Number(p.previousElo) : null, ...altEloStats(p) }))
+    .sort((a, b) => (trackValue(b, primary) ?? -Infinity) - (trackValue(a, primary) ?? -Infinity));
   if (!rows.length) return '<p class="text-sm text-secondary" style="padding:var(--space-md)">No ranking data</p>';
   return `<div class="data-grid"><div class="data-grid-scroll" style="max-height:calc(100vh - 420px);min-height:240px"><table>
-    <thead><tr><th class="text-right">#</th><th>Player</th><th class="text-right">ELO</th><th class="text-right">Δ</th></tr></thead>
+    <thead><tr><th class="text-right">#</th><th>Player</th><th class="text-right">${eloHeader('ELO')}</th><th class="text-right">Δ</th></tr></thead>
     <tbody>${rows.map((r, i) => {
       const d = r.delta == null || Math.round(r.delta) === 0 ? '' : `<span class="${r.delta > 0 ? 'text-success' : 'text-danger'}">${r.delta > 0 ? '+' : ''}${Math.round(r.delta)}</span>`;
-      return `<tr><td class="text-right">${i + 1}</td><td><a href="#/players?p=${encodeURIComponent(r.name)}">${esc(r.name)}</a></td><td class="text-right">${Math.round(r.elo)}</td><td class="text-right">${d}</td></tr>`;
+      return `<tr><td class="text-right">${i + 1}</td><td><a href="#/players?p=${encodeURIComponent(r.name)}">${esc(r.name)}</a></td><td class="text-right">${eloText(r)}</td><td class="text-right">${eloText(r, { delta: true, classic: d })}</td></tr>`;
     }).join('')}</tbody></table></div></div>`;
 }
 
@@ -1111,7 +1096,7 @@ export function renderEloCharts(container, params = {}) {
       }
 
       const history = getEloHistoryForLatestTournament(
-        allMatches, [...selectedMembers], Object.keys(seedElos).length ? seedElos : null
+        allMatches, [...selectedMembers], Object.keys(seedElos).length ? seedElos : null, playersSummary
       );
       filterHistoryToMembers(history);
       filterHistoryToSelected(history, selectedMembers);

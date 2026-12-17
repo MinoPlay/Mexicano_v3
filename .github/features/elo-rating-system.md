@@ -1,6 +1,37 @@
 # ELO Rating System
 
-## Logic Flow
+The app keeps three independent ratings: **Classic Elo** (the legacy rules below), **Score-based Elo** and **Team Elo**. All start at 1000, replay the same historical matches, and continue updating. Existing ordering and standings still use their original rules.
+
+## Which ratings are shown
+
+- Settings → **Elo Ratings** has one checkbox per rating (Classic, Score-based, Team). The choice is stored per device in `mexicano_elo_tracks` via `Store.getEloTracks()` / `Store.setEloTracks()`; default is Classic only, the order is always Classic, Score-based, Team, and the last checked box cannot be unchecked.
+- Every Elo display (Home, Statistics, Tournament badges/leaderboard/progression, ELO Charts, Players, Compare, Create Tournament chips) shows only the enabled ratings, through `js/components/elo.js` (`eloText`, `eloHeader`, `appendAltEloDeltas`, `eloChangeBadges`, `buildEloDatasets`). With one rating enabled the page looks as it did with Classic alone (`ELO` header, one value, one chart line per player); with several, values are joined as `Classic / Score / Team`, headers read `Elo: Classic / Team`, and extra chart lines are dashed. An enabled rating without data shows `—`.
+- When Classic is disabled, lists that order by Elo (ELO Charts ranking, Players grid, Create Tournament chips, desktop Home movers) use the first enabled rating.
+- Push notifications are sent to other people's devices, so they always show Classic Elo only.
+
+## Score-based Elo
+
+- Average the two pre-match Score-based ratings on each team. For team A, the expected share of points is `1 / (1 + 10 ** ((averageB - averageA) / 400))`; the actual share is `scoreA / 25`.
+- Transfer `32 × (actual − expected)` per teammate, rounded to the nearest cent with halfway values rounded away from zero. Opponents receive the exact negative. All four updates use the same pre-match snapshot.
+- Skip `0–0` placeholders; rated scores must be nonnegative integers totaling 25. No rating change is inferred from which individual on a team scored.
+- A 1200 + 1000 team facing 1200 + 900 is expected to score about 14.29 points, so 13–12 changes each teammate by −1.65 and 20–5 by +7.31. Against 1200 + 1300, losing 12–13 changes each teammate by +5.87.
+- A missing Score-based history or baseline is not replaced with Classic Elo.
+- A chronological holdout of 1,300 matches from the 6,452-match fixture had a point-share RMSE of 0.1031 at `D=400, K=32`. The best of the neighboring candidates evaluated was 0.1028; the difference did not justify changing the defaults.
+
+## Team Elo
+
+- Average the two pre-match Team ratings on each team. The winner's win probability is `p = 1 / (1 + 10 ** ((averageLoser - averageWinner) / 400))`.
+- Transfer `64 × (1 − p)` from the losing team to the winning team. On each team, the larger share is `1 / (1 + 10 ** (-teammateRatingGap / 800))`: it goes to the lower-rated winner and comes from the higher-rated loser. Equal teammates split evenly.
+- Round the pool to the nearest cent (nearest even number of cents if either pair is equal). Round the larger share first and give the remainder to the other player. All four updates use pre-match ratings and sum to zero. Only who won counts, so a winner never loses rating; ties have no change and `0–0` placeholders are skipped.
+- A 1200 + 1000 team beating 1200 + 900 gains 9.87 and 17.56 (13–12 or 20–5 alike); losing to them costs 23.41 and 13.16. Against 1200 + 1300, winning gains 16.20 and 28.82; losing costs 12.15 and 6.83.
+- Replay with `processTrackElo('team', …)` / `getTrackEloSnapshots('team', …)`.
+
+## Storage
+
+- Supabase adds `score_elo`, `previous_score_elo`, `team_elo` and `previous_team_elo` to the tournament, current and monthly projections, computed by `alt_elo_timeline(track)` in integer cents and rebuilt on the same writes as Classic (migration `20261217120000_score_based_elo.sql`). The browser maps them to `scoreElo`/`previousScoreElo` and `teamElo`/`previousTeamElo`; history and progression points also carry `scoreEloDelta`/`teamEloDelta` (`altEloKeys(track)` names the fields).
+- To upgrade a database that already has only Score-based Elo, rerun the full migration in the Supabase SQL Editor. It keeps existing columns, adds the missing Team columns to the tables and current-rating view, replaces the rating functions, and backfills both tracks from match history.
+
+## Classic Elo Logic Flow
 1. User enters match result (scoreTeam1, scoreTeam2)
 2. `processMatchElo(match, players)` processes 4-player teams
 3. All 4 players' ELOs recalculated vs combined opponent team
@@ -123,6 +154,8 @@ ELO fields represent each player's ELO **after** this match, embedded at tournam
 - **Logic**: `js/services/elo.js`
 - **Monthly overview generator**: `js/scripts/generate-monthly-overviews.js`
 - **Math tests**: `tests/elo/elo-math.test.js` (RMS, expected score, new ELO)
+- **Score-based / Team Elo tests**: `tests/elo/score-elo.test.js`, `tests/elo/team-elo.test.js`; SQL parity in `tests/supabase-route-reads.test.js`
+- **Display setting tests**: `tests/components/elo-tracks.test.js`, `tests/settings/elo-tracks.test.js`
 - **Process tests**: `tests/elo/elo-process.test.js` (match handling, history)
 - **Tournament match ELO tests**: `tests/elo/tournament-match-elo.test.js` (`resolvePreTournamentElo`, `calculateTournamentMatchEloChanges`); page behavior in `tests/tournament/match-elo-indicators.test.js`
 - **Tournament ELO progression tests**: `tests/elo/tournament-elo-progression.test.js` (`calculateTournamentEloProgression`); page behavior in `tests/tournament/elo-progression-chart.test.js`

@@ -2,7 +2,7 @@ import { Store } from '../store.js';
 import { Cache } from '../cache.js';
 import { calculatePlayerStatistics } from './statistics.js';
 import { buildTournamentFromRows } from './tournament-shape.js';
-import { getEloSnapshots } from './elo.js';
+import { getEloSnapshots, getAvailableAltEloSnapshots, ALT_ELO_TRACKS, altEloKeys } from './elo.js';
 import { perfStart } from './perf.js';
 import { currentDeployId, isDesktopPath, nsPrefix } from '../deploy-env.js';
 
@@ -373,6 +373,46 @@ function valueBySlot(rows, team, position, playersById) {
   return playersById.get(slot?.player_id)?.name || '';
 }
 
+// Score-based and Team Elo columns (`score_elo`, `previous_team_elo`, …) -> app fields.
+function altEloFields(row) {
+  const fields = {};
+  for (const track of ALT_ELO_TRACKS) {
+    const keys = altEloKeys(track);
+    if (row?.[keys.column] == null) continue;
+    fields[keys.elo] = Number(row[keys.column]);
+    fields[keys.previous] = row[keys.previousColumn] == null ? null : Number(row[keys.previousColumn]);
+  }
+  return fields;
+}
+
+function pickAltElo(end, start = end) {
+  const fields = {};
+  for (const track of ALT_ELO_TRACKS) {
+    const keys = altEloKeys(track);
+    if (end?.[keys.elo] == null) continue;
+    fields[keys.elo] = end[keys.elo];
+    fields[keys.previous] = start?.[keys.previous] ?? null;
+  }
+  return fields;
+}
+
+function altEloHistoryFields(row) {
+  const fields = altEloFields(row);
+  for (const track of ALT_ELO_TRACKS) {
+    const keys = altEloKeys(track);
+    if (fields[keys.elo] == null) continue;
+    const previous = fields[keys.previous];
+    delete fields[keys.previous];
+    fields[keys.delta] = previous == null ? null : Math.round((fields[keys.elo] - previous) * 100) / 100;
+  }
+  return fields;
+}
+
+const unratedAltElo = () => Object.fromEntries(ALT_ELO_TRACKS.flatMap((track) => {
+  const keys = altEloKeys(track);
+  return [[keys.elo, 1000], [keys.previous, 1000]];
+}));
+
 function buildAppMatches(dataset, playersById, tournamentsById) {
   const slotsByMatch = new Map();
   for (const slot of dataset.match_players || []) {
@@ -386,6 +426,7 @@ function buildAppMatches(dataset, playersById, tournamentsById) {
     return {
       date: tournament?.tournament_date || '',
       roundNumber: match.round_number,
+      matchOrder: match.match_order,
       scoreTeam1: match.score_team_1,
       scoreTeam2: match.score_team_2,
       team1Player1Name: valueBySlot(slots, 1, 1, playersById),
@@ -400,11 +441,21 @@ function buildAppMatches(dataset, playersById, tournamentsById) {
 // player name -> [{ date, elo, previous_elo }] (end of each tournament, ascending).
 function buildRuntimeElo(allAppMatches) {
   const { snapshots } = getEloSnapshots(allAppMatches);
+  const altSnapshots = getAvailableAltEloSnapshots(allAppMatches);
   const eloByName = new Map();
   for (const [name, byDate] of Object.entries(snapshots)) {
     let previous = 1000;
+    const previousAlt = Object.fromEntries(ALT_ELO_TRACKS.map(track => [track, 1000]));
     eloByName.set(name, Object.keys(byDate).sort().map((date) => {
       const point = { date, elo: byDate[date], previous_elo: previous };
+      for (const track of ALT_ELO_TRACKS) {
+        const altElo = altSnapshots[track]?.[name]?.[date];
+        if (altElo == null) continue;
+        const keys = altEloKeys(track);
+        point[keys.column] = altElo;
+        point[keys.previousColumn] = previousAlt[track];
+        previousAlt[track] = altElo;
+      }
       previous = byDate[date];
       return point;
     }));
@@ -452,6 +503,8 @@ function buildPlayerSummary(dataset, appMatches, eloByName) {
       elo: Number(elo?.elo ?? 1000),
       previousElo: Number(elo?.previous_elo ?? 1000),
       eloDate: elo?.date ?? null,
+      ...altEloFields(elo),
+      ...(!playerStats.games ? unratedAltElo() : {}),
       wins: playerStats.wins,
       losses: playerStats.losses,
       points: playerStats.points,
@@ -532,10 +585,11 @@ function hydrateEloHistory(dataset, eloByName) {
     Cache.set(`elo_history_player_${player.id}`, {
       playerId: player.id,
       playerName: player.name,
-      points: history.map(({ date, elo, previous_elo: previousElo }) => ({
-        date,
-        elo,
-        delta: Math.round((elo - previousElo) * 10) / 10,
+      points: history.map(row => ({
+        date: row.date,
+        elo: row.elo,
+        delta: Math.round((row.elo - row.previous_elo) * 10) / 10,
+        ...altEloHistoryFields(row),
       })),
     });
   }
@@ -569,11 +623,17 @@ function hydrateMonthlyProjections(appMatches, eloByName, desktop) {
 
   const monthlyElo = new Map();
   for (const [name, history] of eloByName) {
-    for (const { date, elo, previous_elo } of history) {
+    for (const row of history) {
+      const { date, elo, previous_elo } = row;
       const month = date.slice(0, 7);
       const eloByPlayer = monthlyElo.get(month) || new Map();
       const previousElo = eloByPlayer.get(name)?.previousElo ?? previous_elo;
-      eloByPlayer.set(name, { date, elo, previousElo });
+      const alt = altEloFields(row);
+      for (const track of ALT_ELO_TRACKS) {
+        const { previous } = altEloKeys(track);
+        if (alt[previous] != null) alt[previous] = eloByPlayer.get(name)?.[previous] ?? alt[previous];
+      }
+      eloByPlayer.set(name, { date, elo, previousElo, ...alt });
       monthlyElo.set(month, eloByPlayer);
     }
   }
@@ -587,6 +647,7 @@ function hydrateMonthlyProjections(appMatches, eloByName, desktop) {
       totalPoints: row.points,
       average: row.average,
       elo: eloByPlayer.get(row.name)?.elo ?? null,
+      ...pickAltElo(eloByPlayer.get(row.name)),
       ...(desktop ? { previousElo: eloByPlayer.get(row.name)?.previousElo ?? null } : {}),
     }));
     Cache.set(`monthly_${month}`, overview);
@@ -960,7 +1021,7 @@ export async function loadEloForDates(dates) {
         readPrecomputed(
           () => selectAll(
             'player_tournament_elo',
-            `select=player_id,tournament_date,elo,previous_elo&tournament_date=in.(${missing.join(',')})`,
+            `select=*&tournament_date=in.(${missing.join(',')})`,
           ),
           () => rpc('get_player_elo', { p_dates: missing }),
         ),
@@ -972,7 +1033,7 @@ export async function loadEloForDates(dates) {
         const name = byId.get(row.player_id)?.name;
         const day = byDate.get(row.tournament_date);
         if (name && day) {
-          day[name] = { elo: Number(row.elo), previousElo: Number(row.previous_elo) };
+          day[name] = { elo: Number(row.elo), previousElo: Number(row.previous_elo), ...altEloFields(row) };
         }
       }
       for (const [date, eloByName] of byDate) Cache.set(`elo_day_${date}`, eloByName);
@@ -1000,7 +1061,7 @@ export function buildMonthOverviewFromMatches(yearMonth, matches = [], eloByDate
   const monthMatches = (matches || []).filter((match) => match.date?.startsWith(yearMonth));
   const monthElo = {};
   const firstMatchDates = new Map();
-  for (const match of desktop ? monthMatches : []) {
+  for (const match of monthMatches) {
     if (match.scoreTeam1 === 0 && match.scoreTeam2 === 0) continue;
     for (const name of [match.team1Player1Name, match.team1Player2Name, match.team2Player1Name, match.team2Player2Name]) {
       if (!firstMatchDates.has(name) || match.date < firstMatchDates.get(name)) firstMatchDates.set(name, match.date);
@@ -1017,6 +1078,7 @@ export function buildMonthOverviewFromMatches(yearMonth, matches = [], eloByDate
     totalPoints: row.points,
     average: row.average,
     elo: monthElo[row.name]?.elo ?? null,
+    ...pickAltElo(monthElo[row.name], eloByDate[firstMatchDates.get(row.name)]?.[row.name]),
     ...(desktop ? { previousElo: eloByDate[firstMatchDates.get(row.name)]?.[row.name]?.previousElo ?? null } : {}),
   }));
   Cache.set(`monthly_${yearMonth}`, overview);
@@ -1122,7 +1184,7 @@ export function loadPlayerSummary() {
       readPrecomputed(
         () => Promise.all([
           selectAll('player_totals_summary', 'select=player_id,wins,losses,points,games,tournaments'),
-          selectAll('player_current_elo', 'select=player_id,tournament_date,elo,previous_elo'),
+          selectAll('player_current_elo', 'select=*'),
         ]),
         () => Promise.all([
           selectAll('player_totals', 'select=player_id,wins,losses,points,games,tournaments'),
@@ -1145,6 +1207,8 @@ export function loadPlayerSummary() {
         elo: Number(elo?.elo ?? 1000),
         previousElo: Number(elo?.previous_elo ?? 1000),
         eloDate: elo?.tournament_date ?? null,
+        ...altEloFields(elo),
+        ...(!games ? unratedAltElo() : {}),
         wins: total.wins || 0,
         losses: total.losses || 0,
         points: total.points || 0,
@@ -1166,7 +1230,7 @@ export async function loadEloHistory(playerIds = []) {
       readPrecomputed(
         () => selectAll(
           'player_tournament_elo',
-          `select=player_id,tournament_date,elo,previous_elo&player_id=in.(${missing.join(',')})&order=tournament_date.asc`,
+          `select=*&player_id=in.(${missing.join(',')})&order=tournament_date.asc`,
         ),
         () => rpc('get_player_elo', { p_player_ids: missing }),
       ),
@@ -1180,6 +1244,7 @@ export async function loadEloHistory(playerIds = []) {
         date: row.tournament_date,
         elo: Number(row.elo),
         delta: Math.round((Number(row.elo) - Number(row.previous_elo)) * 10) / 10,
+        ...altEloHistoryFields(row),
       });
       pointsById.set(row.player_id, points);
     }
@@ -1223,6 +1288,7 @@ function monthSummaryRowsToOverview(rows, byId, desktop) {
       totalPoints: Number(row.points) || 0,
       average: Number(row.average) || 0,
       elo: row.elo == null ? null : Number(row.elo),
+      ...altEloFields(row),
       ...(desktop ? { previousElo: row.previous_elo == null ? null : Number(row.previous_elo) } : {}),
     });
     byMonth.set(row.year_month, overview);
@@ -1233,7 +1299,7 @@ function monthSummaryRowsToOverview(rows, byId, desktop) {
 function setHomePlayersSummary(eloByName) {
   const byName = new Map((Cache.get('supabase_players_rows') || []).map((p) => [p.name, p]));
   Cache.set('home_players_summary', Object.entries(eloByName || {})
-    .map(([name, { elo, previousElo }]) => ({ id: byName.get(name)?.id ?? null, name, elo, previousElo }))
+    .map(([name, ratings]) => ({ id: byName.get(name)?.id ?? null, name, ...ratings }))
     .sort((a, b) => a.name.localeCompare(b.name)));
 }
 
@@ -1263,14 +1329,17 @@ async function loadHomeRoute() {
   const desktop = usingDesktop();
   const month = currentYearMonth();
   const previousMonth = yearMonthOffset(month, -1);
+  const monthFields = `year_month,player_id,wins,losses,points,games,average,elo${desktop ? ',previous_elo' : ''}`;
+  const monthFilter = `year_month=in.(${previousMonth},${month})`;
   const [, , , monthRows] = await Promise.all([
     loadPlayers(),
     loadTournamentIndex(),
     loadActiveTournament(),
     selectAll(
       'player_monthly_summary',
-      `select=year_month,player_id,wins,losses,points,games,average,elo${desktop ? ',previous_elo' : ''}&year_month=in.(${previousMonth},${month})`,
+      `select=${monthFields},score_elo,previous_score_elo,team_elo,previous_team_elo&${monthFilter}`,
     ).catch((error) => {
+      if (error?.code === '42703') return selectAll('player_monthly_summary', `select=${monthFields}&${monthFilter}`);
       if (isMissingSchemaError(error)) return null;
       throw error;
     }),
@@ -1297,7 +1366,7 @@ async function loadHomeRoute() {
       ? Promise.resolve(null)
       : selectAll(
         'player_tournament_elo',
-        `select=player_id,tournament_date,elo,previous_elo&tournament_date=eq.${latest}`,
+        `select=*&tournament_date=eq.${latest}`,
       ),
   ]);
   if (snapshotLoaded()) return;
@@ -1305,7 +1374,7 @@ async function loadHomeRoute() {
     const eloByName = {};
     for (const row of eloRows) {
       const name = byId.get(row.player_id)?.name;
-      if (name) eloByName[name] = { elo: Number(row.elo), previousElo: Number(row.previous_elo) };
+      if (name) eloByName[name] = { elo: Number(row.elo), previousElo: Number(row.previous_elo), ...altEloFields(row) };
     }
     Cache.set(`elo_day_${latest}`, eloByName);
   }
@@ -1315,7 +1384,7 @@ async function loadHomeRoute() {
 
 function routeScope(hash) {
   const path = String(hash || '').replace(/^#/, '').split('?')[0] || '/';
-  if (path === '/logs' || path === '/settings') return { key: `skip:${path}`, load: null };
+  if (path === '/logs') return { key: `skip:${path}`, load: null };
   if (path === '/__full__' || (usingDesktop() && (path === '/players' || path === '/players/compare'))) {
     return { key: 'full', load: loadSnapshot };
   }
@@ -1334,10 +1403,12 @@ function routeScope(hash) {
   }
   const month = currentYearMonth();
   const routes = {
+    '/settings': loadPlayers,
     '/tournaments': () => loadTournamentIndex(),
     '/create-tournament': () => Promise.all([
       loadActiveTournament(),
       loadParticipation([yearMonthOffset(month, -1), month]),
+      ...(usingDesktop() ? [loadPlayerSummary()] : []),
     ]),
     '/statistics': () => Promise.all([loadLatestDay(), loadPlayerSummary(), loadManualAttendance()]),
     '/elo-charts': () => Promise.all([loadLatestDay(), loadPlayerSummary()]),

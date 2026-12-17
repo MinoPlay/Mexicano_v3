@@ -19,6 +19,8 @@ The Players area has two routes:
 Both routes are desktop-focused and require full match history. The Supabase route scope maps `/players` and `/players/compare` to `loadSnapshot` through `routeScope(hash)`.
 
 ## Rules / Logic
+
+The grid, detail KPIs and histories, and Compare KPIs and histories show each enabled Elo rating (Classic, Score-based, Team) through `js/components/elo.js`; Score-based and Team replay only from complete match history, and extra rating lines are dashed. The grid sorts by the first enabled rating; Rank stays by Classic. Which ratings appear is chosen in Settings → Elo Ratings (default Classic only; see `elo-rating-system.md`).
 Players hub:
 
 - `renderPlayers(container, params = {})` renders a `split-view` with a left `split-master` grid and right `split-detail` profile.

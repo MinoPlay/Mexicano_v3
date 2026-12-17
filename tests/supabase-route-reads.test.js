@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
-import { calculateAllEloRankings, getEloSnapshots } from '../js/services/elo.js';
+import { calculateAllEloRankings, getEloSnapshots, getScoreEloSnapshots, getTrackEloSnapshots } from '../js/services/elo.js';
 import { loadAllMatches } from './helpers/load-matches.js';
 
 const MIGRATION = path.resolve('supabase/migrations/20260930150000_route_scoped_reads.sql');
@@ -91,6 +91,175 @@ async function freshDb() {
 }
 
 const iso = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value));
+
+describe('tournament save summary refreshes', () => {
+  let db;
+  afterEach(() => db?.close());
+
+  it.each([false, true])('skips setup and unchanged saves, then refreshes once per result change (alternate Elo: %s)', async (alternateElo) => {
+    db = await freshDb();
+    await db.exec(`
+      alter table tournaments add completed_at timestamptz, add access_code text, add courts jsonb;
+      alter table match_players add unique (match_id, player_id);
+      create table doodle_availability ();
+      create table attendance_records ();
+      create table attendance_players ();
+      create function public.has_active_access() returns boolean language sql as $$ select true $$;
+      create function public.resolve_legacy_player_id(text) returns uuid language sql as
+        $$ select id from players where name = $1 $$;
+      insert into players (id, name) select gen_random_uuid(), 'P' || i from generate_series(1, 16) i;
+    `);
+    for (const migration of [
+      '20260930120000_replace_stale_matches.sql',
+      '20261006090000_precomputed_home_summaries.sql',
+      '20261006120000_precomputed_player_summaries.sql',
+      ...(alternateElo ? ['20261217120000_score_based_elo.sql'] : []),
+    ]) await db.exec(fs.readFileSync(path.resolve('supabase/migrations', migration), 'utf8'));
+    // Supabase's SQL Editor runs migrations as a non-superuser that owns the schema objects.
+    await db.exec(`
+      create role migrator nosuperuser;
+      grant create on schema public to migrator;
+      grant all on all tables in schema public to migrator;
+      grant execute on all functions in schema public to migrator;
+      alter table tournaments owner to migrator;
+      alter table matches owner to migrator;
+      alter table match_players owner to migrator;
+      alter function import_legacy_dataset(jsonb) owner to migrator;
+      alter function refresh_home_derived_tables() owner to migrator;
+      alter function refresh_player_totals_derived() owner to migrator;
+      set role migrator;
+    `);
+    await db.exec(fs.readFileSync(path.resolve('supabase/migrations/20261217150000_batch_tournament_summaries.sql'), 'utf8'));
+    await db.exec('reset role');
+    if (alternateElo) {
+      await db.exec(fs.readFileSync(path.resolve('supabase/migrations/20261217120000_score_based_elo.sql'), 'utf8'));
+    }
+
+    // Count actual full rebuilds, including DELETEs against empty summary tables.
+    await db.exec(`
+      create table rebuilds (summary text);
+      create function count_rebuild() returns trigger language plpgsql as $$
+        begin insert into rebuilds values (tg_table_name); return null; end $$;
+      create trigger count_home after delete on player_tournament_elo for each statement execute function count_rebuild();
+      create trigger count_totals after delete on player_totals_summary for each statement execute function count_rebuild();
+    `);
+    const date = '2026-12-22';
+    const payload = {
+      replace_matches: true,
+      tournaments: [{ tournament_date: date, status: 'active', current_round_number: 1 }],
+      tournament_players: Array.from({ length: 16 }, (_, i) => ({
+        tournament_date: date, player_name: `P${i + 1}`, seed_position: i + 1,
+      })),
+      matches: Array.from({ length: 4 }, (_, i) => ({
+        match_date: date, round_number: 1, match_order: i + 1, score_team_1: 0, score_team_2: 0,
+      })),
+      match_players: Array.from({ length: 16 }, (_, i) => ({
+        match_date: date, round_number: 1, match_order: Math.floor(i / 4) + 1,
+        team: Math.floor(i % 4 / 2) + 1, position: i % 2 + 1, player_name: `P${i + 1}`,
+      })),
+    };
+    const save = async (expected) => {
+      await db.query('select public.import_legacy_dataset($1::jsonb)', [JSON.stringify(payload)]);
+      const { rows } = await db.query('delete from rebuilds returning summary');
+      expect(rows.map(row => row.summary).sort()).toEqual(expected);
+    };
+    const once = ['player_totals_summary', 'player_tournament_elo'];
+    await db.exec('begin');
+    await save([]);
+    expect((await db.query('select count(*)::int as slots from match_players')).rows).toEqual([{ slots: 16 }]);
+    for (const match of payload.matches) Object.assign(match, { score_team_1: 13, score_team_2: 12 });
+    await save(once);
+    await save([]);
+    payload.match_players[0].player_name = 'P8';
+    payload.match_players[7].player_name = 'P1';
+    await save(once);
+    expect((await db.query(`select points from player_totals_summary join players on id = player_id where name = 'P1'`)).rows)
+      .toEqual([{ points: 12 }]);
+    payload.matches.pop();
+    payload.match_players.splice(12);
+    await save(once);
+    expect((await db.query('select count(*)::int as players from player_tournament_elo')).rows).toEqual([{ players: 12 }]);
+    payload.tournaments[0].status = 'completed';
+    await save(once);
+    expect(iso((await db.query('select latest_tournament_date from home_route_summary')).rows[0].latest_tournament_date)).toBe(date);
+    await db.exec('update matches set score_team_1 = 0, score_team_2 = 0');
+    expect((await db.query('select * from player_totals_summary')).rows).toEqual([]);
+    await db.exec('commit');
+  }, 30000);
+});
+
+describe('Score-based Elo migration', () => {
+  let db;
+  afterAll(() => db?.close());
+
+  it('backfills Score-based Elo independently and refreshes it after a result is corrected', async () => {
+    const matches = loadAllMatches();
+    db = await freshDb();
+    const { nameById } = await seed(db, matches);
+    await db.exec('create function public.has_active_access() returns boolean language sql as $$ select true $$');
+    for (const migration of [
+      '20261006090000_precomputed_home_summaries.sql',
+      '20261006120000_precomputed_player_summaries.sql',
+      '20261217120000_score_based_elo.sql',
+    ]) await db.exec(fs.readFileSync(path.resolve('supabase/migrations', migration), 'utf8'));
+
+    const expected = getScoreEloSnapshots(matches);
+    const team = getTrackEloSnapshots('team', matches);
+    const classic = getEloSnapshots(matches).snapshots;
+    const { rows } = await db.query('select * from public.player_tournament_elo order by tournament_date');
+    const previous = new Map();
+    const previousTeam = new Map();
+    for (const row of rows) {
+      const name = nameById.get(row.player_id);
+      const date = iso(row.tournament_date);
+      expect(row.elo).toBe(classic[name][date]);
+      expect(row.score_elo).toBe(expected[name][date]);
+      expect(row.previous_score_elo).toBe(previous.get(name) ?? 1000);
+      expect(row.team_elo).toBe(team[name][date]);
+      expect(row.previous_team_elo).toBe(previousTeam.get(name) ?? 1000);
+      previous.set(name, row.score_elo);
+      previousTeam.set(name, row.team_elo);
+    }
+    expect(rows.length).toBe(Object.values(expected).reduce((total, dates) => total + Object.keys(dates).length, 0));
+
+    await db.exec(`update public.matches set score_team_1 = 0, score_team_2 = 25
+      where id = (select m.id from public.matches m join public.tournaments t on t.id = m.tournament_id
+        order by t.tournament_date, m.round_number, m.match_order limit 1)`);
+    const { rows: corrected } = await db.query('select * from public.player_current_elo');
+    expect(corrected.some(row => row.score_elo !== previous.get(nameById.get(row.player_id)))).toBe(true);
+  }, 60000);
+
+  it('upgrades a Score-only database and can be reapplied without losing Team Elo', async () => {
+    db = await freshDb();
+    const { playerId } = await seed(db, [
+      { date: '2026-01-01', roundNumber: 1, scoreTeam1: 13, scoreTeam2: 12, team1Player1Name: 'A', team1Player2Name: 'B', team2Player1Name: 'C', team2Player2Name: 'D' },
+      { date: '2026-01-02', roundNumber: 1, scoreTeam1: 13, scoreTeam2: 12, team1Player1Name: 'A', team1Player2Name: 'C', team2Player1Name: 'B', team2Player2Name: 'D' },
+    ]);
+    await db.exec('create function public.has_active_access() returns boolean language sql as $$ select true $$');
+    await db.exec(fs.readFileSync(path.resolve('supabase/migrations/20261006090000_precomputed_home_summaries.sql'), 'utf8'));
+    await db.exec(`
+      alter table public.player_tournament_elo add column score_elo double precision, add column previous_score_elo double precision;
+      alter table public.player_monthly_summary add column score_elo double precision, add column previous_score_elo double precision;
+      create or replace view public.player_current_elo with (security_invoker = true) as
+        select distinct on (player_id) player_id, tournament_date, elo, previous_elo, score_elo, previous_score_elo
+        from public.player_tournament_elo order by player_id, tournament_date desc;
+      alter function public.rebuild_home_summaries() rename to rebuild_classic_home_summaries;
+      create function public.rebuild_home_summaries() returns void language plpgsql as $$
+        begin perform public.rebuild_classic_home_summaries(); end;
+      $$;
+    `);
+
+    const migration = fs.readFileSync(path.resolve('supabase/migrations/20261217120000_score_based_elo.sql'), 'utf8');
+    for (let run = 0; run < 2; run += 1) {
+      await db.exec(migration);
+      const current = await db.query('select score_elo, team_elo from public.player_current_elo where player_id = $1', [playerId.get('A')]);
+      expect(current.rows).toEqual([{ score_elo: 1001.28, team_elo: 1031.26 }]);
+      const monthly = await db.query(`select team_elo, previous_team_elo from public.player_monthly_summary
+        where player_id = $1 and year_month = '2026-01'`, [playerId.get('A')]);
+      expect(monthly.rows).toEqual([{ team_elo: 1031.26, previous_team_elo: 1000 }]);
+    }
+  });
+});
 
 describe('route-scoped read migration (Postgres via PGlite)', () => {
   it('ships the migration file with invoker security and authenticated grants', () => {

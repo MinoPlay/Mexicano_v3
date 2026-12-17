@@ -6,6 +6,8 @@ import { Store } from '../../store.js';
 import { buildPlayerRows, buildPlayerDetail } from '../../services/player-insights.js';
 import { createDataGrid } from '../components/data-grid.js';
 import { createLineChart, sparklineSvg } from '../components/chart.js';
+import { getAvailableAltEloSnapshots } from '../../services/elo.js';
+import { enabledEloTracks, eloFieldKey, ELO_SHORT_LABELS, ELO_TRACK_LABELS } from '../../components/elo.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const signed = (v, dp = 1) => `${v > 0 ? '+' : ''}${Number(v).toFixed(dp)}`;
@@ -28,13 +30,27 @@ function setUrlParam(name) {
   if (window.location.hash !== next) history.replaceState(null, '', next);
 }
 
-export const PLAYER_COLUMNS = [
+const RANK_COLUMNS = [
   { key: 'rank', label: '#', align: 'right', width: '36px', title: 'Rank by ELO' },
   { key: 'name', label: 'Player', type: 'str', html: (v) => `<b>${esc(v)}</b>` },
-  { key: 'elo', label: 'ELO', align: 'right', format: (v) => Math.round(v) },
-  { key: 'eloDelta', label: 'Δ10', align: 'right', title: 'ELO change over the last 10 tournaments',
-    html: (v) => `<span class="${deltaCls(v)}">${signed(v)}</span>` },
-  { key: 'spark', label: 'Trend', html: (v) => sparklineSvg(v, { width: 72, height: 20, color: 'trend' }) },
+];
+
+// Value, last-10 change and trend for every enabled rating; Classic alone keeps the plain labels.
+function eloColumns() {
+  const tracks = enabledEloTracks();
+  const prefix = (track) => (tracks.length > 1 ? `${ELO_SHORT_LABELS[track]} ` : '');
+  return tracks.flatMap((track) => {
+    const [elo, delta, spark] = track === 'classic' ? ['elo', 'eloDelta', 'spark'] : [`${track}Elo`, `${track}EloDelta`, `${track}Spark`];
+    return [
+      { key: elo, label: tracks.length === 1 && track === 'classic' ? 'ELO' : `${ELO_SHORT_LABELS[track]} Elo`, align: 'right', format: (v) => v == null ? '—' : Math.round(v) },
+      { key: delta, label: `${prefix(track)}Δ10`, align: 'right', title: 'ELO change over the last 10 tournaments',
+        html: (v) => v == null ? '—' : `<span class="${deltaCls(v)}">${signed(v)}</span>` },
+      { key: spark, label: tracks.length > 1 ? `${ELO_SHORT_LABELS[track]} trend` : 'Trend', html: (v) => v ? sparklineSvg(v, { width: 72, height: 20, color: 'trend' }) : '—' },
+    ];
+  });
+}
+
+const STAT_COLUMNS = [
   { key: 'games', label: 'GP', align: 'right', title: 'Games played' },
   { key: 'winRate', label: 'Win%', align: 'right', format: (v) => v.toFixed(1) },
   { key: 'avgPoints', label: 'Avg', align: 'right', title: 'Average points per game', format: (v) => v.toFixed(1) },
@@ -45,6 +61,8 @@ export const PLAYER_COLUMNS = [
   { key: 'form', label: 'Form', html: (v) => formStripHtml(v) },
   { key: 'lastPlayed', label: 'Last', type: 'str', defaultDir: 'desc', format: formatShortDate },
 ];
+
+export const playerColumns = () => [...RANK_COLUMNS, ...eloColumns(), ...STAT_COLUMNS];
 
 function kpi(label, value, sub = '', title = '') {
   return `<div class="kpi"${title ? ` title="${title}"` : ''}><div class="kpi-label">${label}</div><div class="kpi-value num">${value}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ''}</div>`;
@@ -59,15 +77,24 @@ function pick(label, entry, nameKey) {
   </div>`;
 }
 
-function renderDetail(el, name, matches, row, onPlayer) {
+function renderDetail(el, name, matches, row, onPlayer, altSnapshots) {
   if (!name) {
     el.innerHTML = '<div class="panel"><div class="panel-body empty-state"><div class="empty-state-icon">👈</div><div class="empty-state-text">Select a player</div></div></div>';
     return () => {};
   }
-  const d = buildPlayerDetail(name, matches);
+  const d = buildPlayerDetail(name, matches, { altSnapshots });
   const s = d.summary;
   const gp = s.totalWins + s.totalLosses;
-  const peak = d.eloHistory.reduce((m, p) => Math.max(m, p.elo), -Infinity);
+  const tracks = enabledEloTracks();
+  const eloLabel = (track) => (tracks.length === 1 && track === 'classic' ? 'ELO' : `${ELO_SHORT_LABELS[track]} Elo`);
+  const eloKpis = tracks.map((track) => {
+    const key = eloFieldKey(track);
+    const value = row?.[key];
+    const delta = row?.[track === 'classic' ? 'eloDelta' : `${track}EloDelta`];
+    const peak = d.eloHistory.reduce((m, p) => Math.max(m, p[key] ?? -Infinity), -Infinity);
+    return kpi(eloLabel(track), value == null ? '—' : Math.round(value), delta == null ? '' : `<span class="${deltaCls(delta)}">${signed(delta)} last 10</span>`)
+      + kpi(`Peak ${eloLabel(track)}`, Number.isFinite(peak) ? Math.round(peak) : '—');
+  }).join('');
   const avgPlace = d.tournaments.length ? (d.tournaments.reduce((a, t) => a + t.place, 0) / d.tournaments.length).toFixed(1) : '—';
 
   el.innerHTML = `
@@ -82,8 +109,7 @@ function renderDetail(el, name, matches, row, onPlayer) {
             <a class="btn btn-secondary btn-sm" href="#/players/compare?p=${encodeURIComponent(name)}">Compare…</a>
           </div>
           <div class="kpi-row">
-            ${kpi('ELO', Math.round(row?.elo ?? 0), `<span class="${deltaCls(row?.eloDelta)}">${signed(row?.eloDelta ?? 0)} last 10</span>`)}
-            ${kpi('Peak ELO', Number.isFinite(peak) ? Math.round(peak) : '—')}
+            ${eloKpis}
             ${kpi('Win rate', `${gp ? ((s.totalWins / gp) * 100).toFixed(1) : 0}%`, `${s.totalWins}W – ${s.totalLosses}L`)}
             ${kpi('Avg pts', gp ? (s.totalPoints / gp).toFixed(1) : '—', `${s.totalPoints} total`)}
             ${kpi('Tournaments', s.totalTournaments, `avg place ${avgPlace}`)}
@@ -114,7 +140,12 @@ function renderDetail(el, name, matches, row, onPlayer) {
 
   const chart = createLineChart(el.querySelector('#pd-elo'), {
     xLabels: d.eloHistory.map(p => p.date),
-    series: [{ label: name, color: '#60a5fa', values: d.eloHistory.map(p => p.elo) }],
+    series: tracks.map((track, n) => ({
+      label: tracks.length === 1 ? name : ELO_TRACK_LABELS[track],
+      color: ['#60a5fa', '#f59e0b', '#a78bfa'][n],
+      ...(n > 0 ? { dashed: true } : {}),
+      values: d.eloHistory.map(p => p[eloFieldKey(track)] ?? null),
+    })),
     height: 260,
     formatX: formatShortDate,
   });
@@ -184,7 +215,8 @@ export function renderPlayers(container, params = {}) {
     return () => {};
   }
 
-  const allRows = buildPlayerRows(matches).map((r, i) => ({ ...r, rank: i + 1 }));
+  const altSnapshots = Store.isMatchesFullyLoaded() ? getAvailableAltEloSnapshots(matches) : null;
+  const allRows = buildPlayerRows(matches, { altSnapshots }).map((r, i) => ({ ...r, rank: i + 1 }));
   const members = new Set((Store.getMembers() || []).map(n => n.toLowerCase()));
   let membersOnly = members.size > 0;
   const visible = () => (membersOnly ? allRows.filter(r => members.has(r.name.toLowerCase())) : allRows);
@@ -199,13 +231,13 @@ export function renderPlayers(container, params = {}) {
     grid.setSelected(name);
     setUrlParam(name);
     cleanupDetail();
-    cleanupDetail = renderDetail(detail, name, matches, rowByName.get(name), select);
+    cleanupDetail = renderDetail(detail, name, matches, rowByName.get(name), select, altSnapshots);
   }
 
   const grid = createDataGrid({
-    columns: PLAYER_COLUMNS,
+    columns: playerColumns(),
     rows: visible(),
-    sort: { key: 'elo', dir: 'desc' },
+    sort: { key: eloFieldKey(enabledEloTracks()[0]), dir: 'desc' },
     searchKeys: ['name'],
     rowKey: 'name',
     selectedKey: selected,

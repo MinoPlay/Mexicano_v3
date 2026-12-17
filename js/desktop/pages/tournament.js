@@ -17,7 +17,8 @@ import {
 } from '../../services/tournament.js';
 import { showErrorDialog } from '../../components/error-dialog.js';
 import { rankPlayers } from '../../services/ranking.js';
-import { calculateTournamentMatchEloChanges, calculateTournamentEloProgression } from '../../services/elo.js';
+import { calculateTournamentMatchEloTracks, calculateTournamentEloProgression } from '../../services/elo.js';
+import { eloChangeBadges } from '../../components/elo.js';
 import { State } from '../../state.js';
 import { Store } from '../../store.js';
 import { showToast } from '../../components/toast.js';
@@ -385,11 +386,11 @@ export function renderTournament(container, params) {
     };
 
     // Per-match ELO change badge sits on the inner side of the name, next to the score
-    const eloChanges = calculateTournamentMatchEloChanges(tournament, Store.getPlayersSummary());
-    const nameWithElo = (name, side, delta) => {
+    const eloChanges = calculateTournamentMatchEloTracks(tournament, Store.getPlayersSummary());
+    const nameWithElo = (name, side, changes, i) => {
       const label = nameWithCheck(name, side);
-      if (delta == null) return label;
-      const badge = formatEloChange(delta);
+      const badge = eloChangeBadges(changes, i, formatEloChange);
+      if (!badge) return label;
       return side === 'left' ? `${label} ${badge}` : `${badge} ${label}`;
     };
 
@@ -404,7 +405,7 @@ export function renderTournament(container, params) {
         if (playerFilter && ![team1Name1, team1Name2, team2Name1, team2Name2].includes(playerFilter)) return '';
 
         const completed = isMatchComplete(match);
-        const deltas = eloChanges.get(match) || [];
+        const changes = Object.fromEntries(Object.entries(eloChanges).map(([track, byMatch]) => [track, byMatch.get(match) || []]));
         let scoreCell = '<span class="match-vs">vs</span>';
         if (completed) {
           scoreCell = `<span class="match-score-value">${match.team1Score}</span>${scoreCell}<span class="match-score-value">${match.team2Score}</span>`;
@@ -412,22 +413,22 @@ export function renderTournament(container, params) {
           scoreCell = '<span class="match-hint">Tap to score</span>';
         }
 
-        const nameCell = (name, side, delta) => {
+        const nameCell = (name, side, i) => {
           const cls = playerFilter && name === playerFilter ? 'match-team-name is-filtered-player' : 'match-team-name';
-          return `<span class="${cls}">${nameWithElo(name, side, delta)}</span>`;
+          return `<span class="${cls}">${nameWithElo(name, side, changes, i)}</span>`;
         };
 
         return `
         <div class="match-card ${completed ? 'completed' : ''}" data-round-idx="${roundIdx}" data-match-idx="${idx}">
           <div class="match-court">Court ${tournament.courts?.[idx] ?? idx + 1}</div>
           <div class="match-team match-team-left">
-            ${nameCell(team1Name1, 'left', deltas[0])}
-            ${nameCell(team1Name2, 'left', deltas[1])}
+            ${nameCell(team1Name1, 'left', 0)}
+            ${nameCell(team1Name2, 'left', 1)}
           </div>
           <div class="match-score">${scoreCell}</div>
           <div class="match-team match-team-right">
-            ${nameCell(team2Name1, 'right', deltas[2])}
-            ${nameCell(team2Name2, 'right', deltas[3])}
+            ${nameCell(team2Name1, 'right', 2)}
+            ${nameCell(team2Name2, 'right', 3)}
           </div>
         </div>`;
       }).join('');

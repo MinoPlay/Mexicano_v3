@@ -138,6 +138,35 @@ describe('Matches tab ELO change indicators', () => {
     expect(container.querySelector('.elo-change')).toBeNull();
   });
 
+  const ratedSummary = () => SUMMARY_1000.map((p, i) => ({
+    ...p, eloDate: DATE,
+    scoreElo: 1090, previousScoreElo: [1200, 1000, 1200, 900][i],
+    teamElo: 1090, previousTeamElo: [1200, 1000, 1200, 900][i],
+  }));
+
+  it('shows only Classic by default even when other ratings exist', () => {
+    Store.setPlayersSummaryCache(ratedSummary());
+    const container = mount(makeTournament([[13, 12]]));
+    expect(nameTexts(container)[0]).toBe('Alice ▲16.0');
+  });
+
+  it('labels each enabled rating and shows when a narrow win gains Classic but loses Score-based Elo', () => {
+    Store.setEloTracks(['classic', 'score', 'team']);
+    Store.setPlayersSummaryCache(ratedSummary());
+    const container = mount(makeTournament([[13, 12]]));
+    const alice = container.querySelector('.match-team-name');
+    expect(alice.querySelector('[title="Classic Elo"]').textContent).toBe('▲16.0');
+    expect(alice.querySelector('[title="Score-based Elo"]').textContent).toBe('Score -1.65');
+    expect(alice.querySelector('[title="Team Elo"]').textContent).toBe('Team +9.87');
+  });
+
+  it('shows a single non-Classic rating in the plain badge style', () => {
+    Store.setEloTracks(['team']);
+    Store.setPlayersSummaryCache(ratedSummary());
+    const container = mount(makeTournament([[13, 12]]));
+    expect(nameTexts(container)).toEqual(['Alice ▲9.9', 'Bob ▲17.6', '▼19.3 Charlie', '▼8.1 Diana']);
+  });
+
   it('appears after entering a result and follows a changed result', () => {
     Store.setPlayersSummaryCache(SUMMARY_1000);
     const container = mount(makeTournament([null]));

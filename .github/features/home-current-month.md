@@ -23,6 +23,8 @@ The desktop home page shows Latest Tournament and Current Month tables side by s
 
 ## Columns
 
+The Elo and change cells show the enabled ratings (Settings → Elo Ratings), in Classic, Score-based, Team order. Score-based and Team month changes use the rating before the player's first tournament in the month.
+
 `#` · `NAME` · `W/T` · `PTS` · `AVG` · `WIN%` · `ELO` · `Δ`
 
 Same columns as the statistics page monthly view.

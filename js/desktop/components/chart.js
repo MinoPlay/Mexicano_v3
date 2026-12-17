@@ -388,6 +388,7 @@ export function createLineChart(container, cfg) {
     for (const s of visible) {
       ctx.strokeStyle = s.color;
       ctx.lineWidth = visible.length > 8 ? 1.5 : 2;
+      ctx.setLineDash(s.dashed ? [6, 4] : []);
       ctx.beginPath();
       let started = false;
       s.values.forEach((v, i) => {
@@ -395,6 +396,7 @@ export function createLineChart(container, cfg) {
         if (!started) { ctx.moveTo(sx(i), sy(v)); started = true; } else ctx.lineTo(sx(i), sy(v));
       });
       ctx.stroke();
+      ctx.setLineDash([]);
       if (hoverIdx !== null && Number.isFinite(s.values[hoverIdx])) {
         ctx.fillStyle = s.color;
         ctx.beginPath();

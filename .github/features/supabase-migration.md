@@ -129,8 +129,7 @@ Pages use a domain backend facade, not GitHub or Supabase directly. During migra
   already loaded days.
 - Re-rendering the same tournament route after its route hydration completes => no second
   PostgREST batch unless an explicit mutation refresh invalidates it.
-- Routes whose pages own their data request (`#/logs`, `#/settings`) => no canonical snapshot
-  hydration during app startup.
+- Logs owns its data request; Settings loads only players so the active roster is available on direct entry. Neither route needs a full snapshot on startup.
 - More than 1,000 matches with repeated round/order values => pagination orders by tournament,
   round, match order, then match ID, so every canonical match is hydrated exactly once.
 - Hydrated January matches (ELO calculated at runtime) => `monthly_2026-01` is ready before
