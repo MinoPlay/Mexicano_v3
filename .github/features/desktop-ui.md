@@ -19,7 +19,7 @@ Both UIs ship from the same commit, use the same Supabase production data and sh
 - `#app` = CSS grid `[sidebar | main]`.
 - Desktop `renderNav()` in `js/desktop/components/nav.js` returns `<nav class="side-nav">`: brand, `.nav-item` links (icon + label),
   collapse button (`.side-nav-collapse`, state in localStorage `mexicano_sidebar_collapsed`).
-  Logs item admin-gated as before.
+  A **Mobile UI** shortcut at the top of the sidebar links back to the mobile home; its phone icon stays visible when the sidebar is collapsed. Logs item admin-gated as before.
 - Page header (`.page-header`) = sticky top bar inside main column.
 - Device-type (iPhone padding) setting removed from Settings UI (Store API kept, unused).
 
@@ -144,6 +144,7 @@ Zero-zero matches (0-0) ignored everywhere (same as statistics service).
 
 ## Acceptance (input => expected)
 - `/Mexicano_v3/#/tournaments` → current layout and bottom navigation; `/Mexicano_v3/desktop/#/players` → desktop Players and sidebar.
+- **Mobile UI** on `/Mexicano_v3/desktop/?example=1#/players` → `/Mexicano_v3/`; on `/Mexicano_v3/preview/my-branch/desktop/#/players` → `/Mexicano_v3/preview/my-branch/`.
 - A desktop theme change → current UI theme unchanged; a sign-in or sign-out in either UI → reflected in both.
 - Refresh the desktop app → desktop cache cleared; current and preview caches retained.
 - `sortRows([{a:2},{a:null},{a:1}],'a','asc')` → a: `1,2,null`; `'desc'` → `2,1,null`.

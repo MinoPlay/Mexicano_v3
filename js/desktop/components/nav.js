@@ -31,20 +31,20 @@ export function renderNav() {
         <span class="side-nav-logo">🎾</span><span class="side-nav-label">Mexicano</span>
       </a>
       <div class="side-nav-items">
+        <a class="nav-item" id="open-mobile-ui" aria-label="Mobile UI" title="Mobile UI">
+          <span class="nav-item-icon" aria-hidden="true">📱</span>
+          <span class="side-nav-label">Mobile UI</span>
+        </a>
         ${visibleItems.map(item => `
           <a href="#${item.path}" class="nav-item" data-path="${item.path}" aria-label="${item.label}" title="${item.label}">
             <span class="nav-item-icon">${item.icon}</span>
             <span class="side-nav-label">${item.label}</span>
           </a>
         `).join('')}
-        <a class="nav-item" id="open-current-ui" aria-label="Current UI" title="Current UI">
-          <span class="nav-item-icon" aria-hidden="true">↗</span>
-          <span class="side-nav-label">Current UI</span>
-        </a>
       </div>
       <button type="button" class="side-nav-collapse" aria-label="Toggle sidebar" title="Toggle sidebar">⇤</button>
     `;
-    nav.querySelector('#open-current-ui').href = pairedUiHome(location.pathname);
+    nav.querySelector('#open-mobile-ui').href = pairedUiHome(location.pathname);
     nav.querySelector('.side-nav-collapse').addEventListener('click', () => {
       const on = !document.documentElement.classList.contains('sidebar-collapsed');
       localStorage.setItem(COLLAPSE_KEY, on ? '1' : '0');
