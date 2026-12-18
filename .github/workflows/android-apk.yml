@@ -60,7 +60,7 @@ jobs:
         run: |
           APK="$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
-          jarsigner -verify -verbose -certs "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
           APP_VERSION="$(sed -nE 's/^export const APP_VERSION = ([0-9]+);$/\1/p' sw.js)"
           OUTPUT="$RUNNER_TEMP/mexicano-1.0.$APP_VERSION.apk"
           cp "$APK" "$OUTPUT"
