@@ -29,7 +29,7 @@ export function createVolunteeringPeriodFilter(onChange) {
   label.textContent = 'Volunteering period';
   const select = document.createElement('select');
   select.style.width = 'auto';
-  for (const [days, text] of [[0, 'All-time'], [30, 'Last 30 days'], [6, 'Last 6 days']]) {
+  for (const [days, text] of [[0, 'All-time'], [30, 'Last 30 days'], [60, 'Last 60 days']]) {
     const option = document.createElement('option');
     option.value = String(days);
     option.textContent = text;

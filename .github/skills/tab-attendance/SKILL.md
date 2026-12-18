@@ -42,7 +42,7 @@ Statistics:
 - Columns are rank, player, attended, total, attendance percentage, and volunteering. Attended, Total, Attendance%, and Volunteering have centered headings and values.
 - Sorting is local to the table; default is attended descending.
 - The last column, **Volunteering**, shows each player's all-time Doodle sit-out count, including `0`. `watchVolunteering()` loads it via `loadSitOutVolunteers()` and re-renders the table (`…` while loading, `—` on error). A non-zero count is a `volunteering-link` button that opens a dialog with the dates. The site-root Statistics sub-tab uses the same column.
-- The **Volunteering period** dropdown above the table defaults to **All-time**; **Last 30 days** and **Last 6 days** include today but exclude future session dates. It filters counts, Volunteering sorting, and dialog dates in both layouts without reloading records or changing other attendance metrics.
+- The **Volunteering period** dropdown above the table defaults to **All-time**; **Last 30 days** and **Last 60 days** include today but exclude future session dates. It filters counts, Volunteering sorting, and dialog dates in both layouts without reloading records or changing other attendance metrics.
 
 Year overview:
 

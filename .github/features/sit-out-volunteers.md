@@ -18,7 +18,7 @@ Track which player volunteered to give up their Doodle registration for which se
 ## Attendance overview
 - The attendance Statistics table (site-root Attendance → Statistics and the desktop Statistics panel) has a **Volunteering** column: each player's all-time sit-out count (`fillVolunteeringCell` in `js/components/sit-out-volunteers.js`). Attended, Total, Attendance%, and Volunteering have centered headings and values, including `0`, and remain sortable.
 - Clicking a non-zero count opens a dialog "<name> volunteered to sit out" listing the dates (e.g. `4 Mar 2025`), oldest first.
-- The **Volunteering period** dropdown defaults to **All-time** and also offers **Last 30 days** and **Last 6 days**. Recent periods use local calendar days, including today and excluding future session dates. The period applies to counts, Volunteering sorting, and dialog dates only. Changing it keeps the current sort and does not reload the history.
+- The **Volunteering period** dropdown defaults to **All-time** and also offers **Last 30 days** and **Last 60 days**. Recent periods use local calendar days, including today and excluding future session dates. The period applies to counts, Volunteering sorting, and dialog dates only. Changing it keeps the current sort and does not reload the history.
 - While loading the cell shows `…`; on load failure `—`. Attendance columns are unaffected. Players who volunteered but never attended have no row.
 
 ## Historical backfill
@@ -29,5 +29,5 @@ Track which player volunteered to give up their Doodle registration for which se
 - Alice registered `2026-11-12`, chooses Cancel registration, Save => `sit_outs: []`, availability removed.
 - Alice has a saved sit-out on `2026-11-19`, chooses Undo sit-out, Save => `sit_outs: [{ name: 'Alice', date: '2026-11-19', volunteered: false }]`, `2026-11-19` registered again.
 - Records A ×2 (2025-03-04, 2026-09-15), E ×1 => Volunteering column A `2`, E `1`, others `0`; clicking A's count lists `4 Mar 2025`, `15 Sep 2026`.
-- On local `2026-12-18`, Last 6 days includes sessions from `2026-12-13` through `2026-12-18`; Last 30 days includes `2026-11-19` through `2026-12-18`. Dates outside the range do not count or appear in the dialog.
+- On local `2026-12-18`, Last 60 days includes sessions from `2026-10-20` through `2026-12-18`; Last 30 days includes `2026-11-19` through `2026-12-18`. Dates outside the range do not count or appear in the dialog.
 - Backfill on a roster with all names => 57 rows; Peter 11; rerun inserts 0. Missing roster name => exception, 0 rows.

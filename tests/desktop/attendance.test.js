@@ -128,7 +128,8 @@ describe('Attendance page rendering', () => {
       const requestsBefore = loadSitOutVolunteers.mock.calls.length;
       loadSitOutVolunteers.mockResolvedValueOnce([
         ...['2026-11-18', '2026-11-19', '2026-12-12', '2026-12-19'].map(date => ({ playerId: 'a', name: 'A', date })),
-        ...['2026-12-13', '2026-12-18'].map(date => ({ playerId: 'e', name: 'E', date })),
+        ...['2026-10-20', '2026-11-18', '2026-12-13', '2026-12-18'].map(date => ({ playerId: 'e', name: 'E', date })),
+        { playerId: 'b', name: 'B', date: '2026-10-19' },
       ]);
       const container = document.body.appendChild(document.createElement('div'));
       renderAttendance(container);
@@ -136,7 +137,7 @@ describe('Attendance page rendering', () => {
 
       const period = container.querySelector('label select');
       expect(period?.selectedOptions[0].textContent).toBe('All-time');
-      expect([...period.options].map(option => option.textContent)).toEqual(['All-time', 'Last 30 days', 'Last 6 days']);
+      expect([...period.options].map(option => option.textContent)).toEqual(['All-time', 'Last 30 days', 'Last 60 days']);
       container.querySelector('.data-table thead th:last-child').click();
       const setPeriod = index => {
         period.selectedIndex = index;
@@ -152,13 +153,14 @@ describe('Attendance page rendering', () => {
       document.querySelector('.dialog-close').click();
       setPeriod(2);
       expect(container.querySelector('label select')).toBe(period);
-      expect(statsRows(container)[0]).toEqual(['1', 'E', '1', '2', '50.0%', '2']);
-      const alice = [...container.querySelectorAll('.data-table tbody tr')].find(row => row.cells[1].textContent === 'A');
-      expect([...alice.cells].slice(2).map(cell => cell.textContent)).toEqual(['2', '2', '100.0%', '0']);
-      expect(alice.querySelector('button')).toBeNull();
+      expect(statsRows(container)[0]).toEqual(['1', 'E', '1', '2', '50.0%', '4']);
+      expect(statsRows(container).find(row => row[1] === 'A').slice(2)).toEqual(['2', '2', '100.0%', '3']);
+      const bob = [...container.querySelectorAll('.data-table tbody tr')].find(row => row.cells[1].textContent === 'B');
+      expect(bob.cells[5].textContent).toBe('0');
+      expect(bob.querySelector('button')).toBeNull();
       container.querySelector('.data-table tbody tr .volunteering-link').click();
       expect([...document.querySelectorAll('.dialog .leaderboard-name')].map(el => el.textContent))
-        .toEqual(['13 Dec 2026', '18 Dec 2026']);
+        .toEqual(['20 Oct 2026', '18 Nov 2026', '13 Dec 2026', '18 Dec 2026']);
       setPeriod(0);
       expect(statsRows(container)[0]).toEqual(['1', 'A', '2', '2', '100.0%', '4']);
       expect(loadSitOutVolunteers.mock.calls).toHaveLength(requestsBefore + 1);

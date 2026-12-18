@@ -149,7 +149,7 @@ describe('Attendance page rendering', () => {
       await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
       finish([...records, { playerId: 'a', name: 'A', date: '2026-12-18' }]);
       await vi.waitFor(() => expect(statsRows(container)[0]).toEqual(['1', 'A', '2', '2', '100.0%', '1']));
-      expect(period.options[period.selectedIndex].textContent).toBe('Last 6 days');
+      expect(period.options[period.selectedIndex].textContent).toBe('Last 60 days');
       expect(container.querySelector('label select')).toBe(period);
     });
 
