@@ -565,6 +565,12 @@ function hydrateDoodles(dataset, playersById) {
   }
 }
 
+function hydrateSitOutVolunteers(rows, playersById) {
+  Store.setSitOutVolunteers((rows || [])
+    .map((row) => ({ playerId: row.player_id, name: playersById.get(row.player_id)?.name, date: row.session_date }))
+    .filter((record) => record.name));
+}
+
 function hydrateAttendance(dataset, playersById) {
   const playersByAttendance = new Map();
   for (const row of dataset.attendance_players || []) {
@@ -763,6 +769,7 @@ export function hydrateSupabaseDataset(dataset) {
   Store.setTournamentsIndex(buildTournamentIndex(dataset, appMatches, playersById));
   hydrateDoodles(dataset, playersById);
   hydrateDoodleChangelog(dataset, playersById);
+  hydrateSitOutVolunteers(dataset.doodle_sit_out_volunteers, playersById);
   hydrateAttendance(dataset, playersById);
   hydrateEloHistory(dataset, eloByName);
   hydrateMonthlyProjections(appMatches, eloByName, desktop);
@@ -825,6 +832,7 @@ const isActivePlayer = (player) => player.active !== false;
 const TOURNAMENT_SELECT = 'id,tournament_date,status,current_round_number,completed_at,access_code,courts,tournament_players(player_id,seed_position,confirmed)';
 const MATCH_SELECT = 'id,tournament_id,round_number,match_order,score_team_1,score_team_2,match_players(player_id,team,position)';
 const MATCH_ORDER = 'order=tournament_id.asc,round_number.asc,match_order.asc,id.asc';
+const SIT_OUT_QUERY = 'select=player_id,session_date&order=session_date.asc,player_id.asc';
 
 async function loadSnapshot() {
   const [
@@ -833,6 +841,7 @@ async function loadSnapshot() {
     matches,
     doodleAvailability,
     doodleChangelog,
+    sitOutVolunteers,
     attendanceRecords,
   ] = await Promise.all([
     selectAll('players', ALL_PLAYER_QUERY),
@@ -840,6 +849,7 @@ async function loadSnapshot() {
     selectAll('matches', `select=${MATCH_SELECT}&${MATCH_ORDER}`),
     selectAll('doodle_availability', 'select=availability_date,player_id&order=availability_date.asc,player_id.asc'),
     selectAll('doodle_changelog', 'select=year_month,player_id,selected_added,selected_removed,created_at&order=created_at.desc'),
+    selectAll('doodle_sit_out_volunteers', SIT_OUT_QUERY),
     selectAll('attendance_records', 'select=id,attendance_date,note,attendance_players(player_id)&order=attendance_date.asc,id.asc'),
   ]);
 
@@ -852,6 +862,7 @@ async function loadSnapshot() {
     match_players: flattenEmbeddedRows(matches, 'match_players', 'match_id'),
     doodle_availability: doodleAvailability,
     doodle_changelog: doodleChangelog,
+    doodle_sit_out_volunteers: sitOutVolunteers,
     attendance_records: attendanceRecords,
     attendance_players: flattenEmbeddedRows(attendanceRecords, 'attendance_players', 'attendance_id'),
   });
@@ -1173,11 +1184,20 @@ export function loadDoodleMonth(yearMonth = currentYearMonth()) {
         `select=year_month,player_id,selected_added,selected_removed,created_at&year_month=eq.${yearMonth}&order=created_at.desc`,
       ),
       loadPlayers(),
+      loadSitOutVolunteers(),
     ]);
     const byId = playersById();
     Store.setDoodle(yearMonth, []);
     hydrateDoodles({ doodle_availability: availability }, byId);
     hydrateDoodleChangelog({ doodle_changelog: changelog }, byId, yearMonth);
+  });
+}
+
+/** Every Doodle sit-out volunteer record (small table, all history). */
+export function loadSitOutVolunteers() {
+  return loadResource('sit_out_volunteers', async () => {
+    const [rows] = await Promise.all([selectAll('doodle_sit_out_volunteers', SIT_OUT_QUERY), loadPlayers()]);
+    hydrateSitOutVolunteers(rows, playersById());
   });
 }
 

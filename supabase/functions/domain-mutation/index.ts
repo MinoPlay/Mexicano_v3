@@ -120,70 +120,18 @@ async function confirmAttendance(client: any, userId: string, grant: Grant, payl
 }
 
 async function saveDoodle(client: any, userId: string, grant: Grant, payload: any) {
-  if (!/^\d{4}-\d{2}$/.test(payload.year_month || '')) throw new Error('Invalid doodle month');
-  const entries = Array.isArray(payload.entries) ? payload.entries : [];
-  const selectedName = grant.selected_player_id
-    ? (await client.from('players').select('name').eq('id', grant.selected_player_id).single()).data?.name
-    : null;
-  const writableEntries = grant.role === 'admin'
-    ? entries
-    : entries.filter((entry: any) => entry.name === selectedName);
-  if (grant.role !== 'admin' && writableEntries.length !== entries.length) {
-    throw new Error('You can only change your own doodle availability');
-  }
-
-  const start = `${payload.year_month}-01`;
-  const endDate = new Date(`${start}T00:00:00Z`);
-  endDate.setUTCMonth(endDate.getUTCMonth() + 1);
-  const end = endDate.toISOString().slice(0, 10);
-
-  for (const entry of writableEntries) {
-    const playerId = await resolvePlayer(client, entry.name);
-    const { error: deleteError } = await client
-      .from('doodle_availability')
-      .delete()
-      .eq('player_id', playerId)
-      .gte('availability_date', start)
-      .lt('availability_date', end);
-    if (deleteError) throw deleteError;
-    const rows = (entry.selectedDates || []).map((date: string) => ({
-      availability_date: date,
-      player_id: playerId,
-    }));
-    if (rows.length) {
-      const { error: insertError } = await client.from('doodle_availability').insert(rows);
-      if (insertError) throw insertError;
-    }
-  }
-
-  // Changelog is a shared, member-readable history, so it is appended here
-  // rather than kept per-device. Only the changes produced by this save are
-  // sent; the client never replays its whole local list.
-  const changes = Array.isArray(payload.changes) ? payload.changes : [];
-  const writableChanges = grant.role === 'admin'
-    ? changes
-    : changes.filter((change: any) => change.playerName === selectedName);
-  if (grant.role !== 'admin' && writableChanges.length !== changes.length) {
-    throw new Error('You can only change your own doodle availability');
-  }
-  const changelogRows = [];
-  for (const change of writableChanges) {
-    changelogRows.push({
-      year_month: payload.year_month,
-      player_id: await resolvePlayer(client, change.playerName),
-      selected_added: change.selectedAdded || [],
-      selected_removed: change.selectedRemoved || [],
-    });
-  }
-  if (changelogRows.length) {
-    const { error: changelogError } = await client.from('doodle_changelog').insert(changelogRows);
-    if (changelogError) throw changelogError;
-  }
-
-  await audit(client, userId, grant, 'save', 'doodle', payload.year_month, {
-    entries: writableEntries.length,
-    changes: writableChanges.length,
+  // One transaction: availability, changelog (only this save's entries),
+  // sit-out volunteers and audit are validated and written, or nothing is.
+  const { error } = await client.rpc('save_doodle_changes', {
+    p_year_month: payload.year_month,
+    p_entries: Array.isArray(payload.entries) ? payload.entries : [],
+    p_changes: Array.isArray(payload.changes) ? payload.changes : [],
+    p_sit_outs: Array.isArray(payload.sit_outs) ? payload.sit_outs : [],
+    p_actor_user_id: userId,
+    p_actor_player_id: grant.selected_player_id,
+    p_is_admin: grant.role === 'admin',
   });
+  if (error) throw error;
   return { saved: true };
 }
 

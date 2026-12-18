@@ -124,6 +124,12 @@ export async function pullDoodleMonth(yearMonth) {
   return true;
 }
 
+/** Every recorded Doodle sit-out volunteer: [{ playerId, name, date }]. */
+export async function loadSitOutVolunteers() {
+  await supabase.loadSitOutVolunteers();
+  return Store.getSitOutVolunteers();
+}
+
 export async function pullMonthlyOverview(yearMonth = null) {
   if (!yearMonth) return true;
   await supabase.loadMonth(yearMonth);
@@ -225,18 +231,20 @@ export async function dispatchConfirmAttendance(date, playerName) {
  * @param {Array}  changes - only the changelog entries produced by this save.
  *   The changelog is a shared history owned by Supabase, so the client appends
  *   to it instead of replaying its own accumulated list.
+ * @param {Array}  sitOuts - sit-out deltas `{ name, date, volunteered }`.
  *
  * Only the changed players' entries are sent: members may write only their own
  * availability, so sending the whole shared month would be rejected.
  */
-export async function pushDoodleNow(yearMonth, changes = []) {
-  const changed = [...new Set(changes.map((change) => change.playerName))];
+export async function pushDoodleNow(yearMonth, changes = [], sitOuts = []) {
+  const changed = [...new Set([...changes.map((change) => change.playerName), ...sitOuts.map((sitOut) => sitOut.name)])];
   const entries = Store.getDoodle(yearMonth);
   return mutate('save_doodle', {
     year_month: yearMonth,
     entries: changed.map((name) => entries.find((entry) => entry.name === name)
       || { name, selectedDates: [] }),
     changes,
+    sit_outs: sitOuts,
   });
 }
 

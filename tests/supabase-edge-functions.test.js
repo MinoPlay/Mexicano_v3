@@ -82,7 +82,9 @@ describe('Supabase domain mutation function', () => {
       }));
       expect(result.status).toBe(200);
       expect(await result.json()).toEqual({ saved: true });
-      expect(client.from).toHaveBeenCalledWith('audit_events');
+      expect(client.rpc).toHaveBeenCalledWith('save_doodle_changes', expect.objectContaining({
+        p_year_month: '2026-11', p_is_admin: false,
+      }));
     });
 
     it('rejects admin mutations after elevation expires without rejecting membership', async () => {

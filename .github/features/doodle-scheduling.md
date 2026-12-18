@@ -3,9 +3,9 @@
 ## Logic Flow
 1. **User selects month** → navigate calendar with prev/next buttons
 2. **System fetches valid dates** → `getAllDatesInMonth()` finds all Tuesdays/Thursdays in month
-3. **Player toggles dates** → click playable dates (not past, not non-Tue/Thu) to stage availability changes. In the current UI users edit only their own rows. In the desktop UI, admins can edit any player's row in Overall availability.
+3. **Player stages dates** → click an unselected playable date (not past, not non-Tue/Thu) to register. Clicking a registered date opens a menu: **Cancel registration** or **Volunteered to sit out**; clicking a sit-out (`🙋`) offers **Undo sit-out** (see `sit-out-volunteers.md`). In the current UI users edit only their own rows. In the desktop UI, admins can edit any player's row in Overall availability.
 4. **Save applies changed players only** → re-pull the latest month, then call `saveDoodle()` only for players whose staged selections differ from the original snapshot. It validates dates, updates Store, computes date diffs (`selectedAdded`/`selectedRemoved`), and emits `doodle-changed`. Untouched players retain the latest remote selections.
-5. **Supabase sync** → `pushDoodleNow()` sends one `save_doodle` mutation with the changed players and their new changelog entries. Telegram alerts fire per changed player only after persistence succeeds. `pullDoodleMonth()` loads the latest month on page load.
+5. **Supabase sync** → `pushDoodleNow()` sends one `save_doodle` mutation with the changed players, their new changelog entries and sit-out deltas (`sit_outs`). The server applies them in one transaction (`save_doodle_changes`). Telegram alerts fire per changed player only after persistence succeeds. `pullDoodleMonth()` loads the latest month on page load.
 
 ## Key Calculations
 - **Valid dates only**: Tuesday (`dow=2`) OR Thursday (`dow=4`) only
@@ -100,7 +100,7 @@ doodle_changelog[yearMonth] = [
 - **Player Overview**: collapsible `<details>` section below "Overall availability". Shows actual tournament participation for the current month. Players sourced from `Store.getMonthlyOverview(ym)` (players_overview.json), unioned with participants of match + **manual attendance** dates; falls back to participants when no overview. Participation (columns + played count) built by `buildMonthParticipation(matches, Store.getManualAttendance(), ym)` — merges `Store.getMatches()` with manual (no-tournament) attendance entries for the month. ✓ where player actually played. ID column shows `MatchPadelId` from players_summary; for `MatchPadelId === 0` players the ID cell shows `playedCount × 90kr` cost instead (manual dates count toward played + cost). 💰 emoji shown inline next to name for players without a MatchPadel account. Date columns collapsible via "◀/▶ Dates" toggle button (`.dates-hidden` CSS class).
 
 ## Desktop Admin Editing Acceptance Pairs
-- Admin Alice, Bob selected `2026-11-12`, click Bob's `2026-11-12` cell => Bob stays visible with an unselected pending cell; Save persists Bob with `selectedDates: []`, logs the removal, and alerts for Bob rather than Alice.
+- Admin Alice, Bob selected `2026-11-12`, click Bob's `2026-11-12` cell and choose Cancel registration => Bob stays visible with an unselected pending cell; Save persists Bob with `selectedDates: []`, logs the removal, and alerts for Bob rather than Alice.
 - Admin Alice, roster member Charlie has no doodle entry, click Charlie's `2026-11-19` cell => Charlie has exactly one selected pending cell; Save creates Charlie's selection.
 - Admin Alice stages changes for Bob and Charlie, then Cancel => original checkmarks and totals return, no pending cells or save bar remain, and no remote write occurs.
 - Member Alice clicks Bob's `2026-11-12` cell => no change; Alice's own future cells remain editable. An expired admin grant behaves as a member.

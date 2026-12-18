@@ -39,8 +39,9 @@ Calendar:
 Statistics:
 
 - `renderStatsTable(statsBody, allMatches)` renders once from `getAttendanceStatistics(allMatches)`.
-- Columns are rank, player, attended, total, and attendance percentage.
+- Columns are rank, player, attended, total, attendance percentage, and volunteering. Attended, Total, Attendance%, and Volunteering have centered headings and values.
 - Sorting is local to the table; default is attended descending.
+- The last column, **Volunteering**, shows each player's all-time Doodle sit-out count, including `0`. `watchVolunteering()` loads it via `loadSitOutVolunteers()` and re-renders the table (`…` while loading, `—` on error). A non-zero count is a `volunteering-link` button that opens a dialog with the dates. The site-root Statistics sub-tab uses the same column.
 
 Year overview:
 
@@ -54,7 +55,8 @@ Manual attendance remains created outside this page through `showManualAttendanc
 
 ## Key Files & Symbols
 - `js/desktop/pages/attendance.js` — exports `renderAttendance`; local helpers `getInitialMonth`, `daysInMonth`, `firstWeekday`, `renderCalendar`, `showDayPlayers`, `renderStatsTable`, `renderNav`, `renderBody`, `renderYear`, and `renderContent`.
-- `js/services/attendance.js` — `getParticipationRows`, `buildMonthParticipation`, `upsertManualEntry`, `getMonthlyAttendance`, `getAttendanceStatistics`, and `buildYearMatrix`.
+- `js/services/attendance.js` — `getParticipationRows`, `buildMonthParticipation`, `upsertManualEntry`, `getMonthlyAttendance`, `getAttendanceStatistics`, `buildYearMatrix`, and `summarizeSitOutVolunteers`.
+- `js/components/sit-out-volunteers.js` — `watchVolunteering`, `volunteeringCount`, `fillVolunteeringCell` (shared by both layouts).
 - `js/desktop/components/chart.js` — `heatColor` for the Year overview heatmap.
 - `js/components/manual-attendance-dialog.js` — `showManualAttendanceDialog` writes manual attendance from Settings.
 - `js/services/backend.js` — `ensureParticipationLoaded`, manual-attendance hydration and persistence helpers.
@@ -85,13 +87,14 @@ Manual no-tournament attendance remains:
 There are no sub-tabs. Sections are:
 
 - Calendar — monthly attendance grid with month nav in the panel header.
-- Statistics — sortable attendance table.
+- Statistics — sortable attendance table, including the Volunteering column.
 - Year overview — player x month heatmap with year select and clickable month headers.
 - Day players dialog — list of players for a selected calendar day.
 
 ## Related Feature Docs
 - `.github/features/manual-attendance.md` — manual no-tournament attendance schema, validation, sync behavior, and affected pages.
 - `.github/features/desktop-ui.md` — side-by-side Attendance layout and Year overview heatmap.
+- `.github/features/sit-out-volunteers.md` — sit-out volunteer data and overview rules.
 
 ## Update Protocol
 Update this skill whenever `js/desktop/pages/attendance.js` calendar/stats/year logic, data shape, routing, or manual-attendance behavior changes, or when the linked feature MDs change.

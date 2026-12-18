@@ -1,4 +1,7 @@
-import { getDoodle as readDoodle, saveDoodle, deleteDoodle, getChangelog, getAllDatesInMonth } from '../../services/doodle.js';
+import {
+  getDoodle as readDoodle, saveDoodle, deleteDoodle, getChangelog, getAllDatesInMonth,
+  getSitOutDates, doodleCellActions, applyDoodleAction, diffSitOuts, applySitOutChanges,
+} from '../../services/doodle.js';
 import { buildMonthParticipation } from '../../services/attendance.js';
 import { Store } from '../../store.js';
 import { State } from '../../state.js';
@@ -6,6 +9,7 @@ import { showToast } from '../../components/toast.js';
 import { calculateAllEloRankings } from '../../services/elo.js';
 import { pushDoodleNow, cancelPendingSync, pullDoodleMonth, clearSessionTTL, pullMonthlyOverview } from '../../services/backend.js';
 import { sendDoodleAlert } from '../../services/telegram.js';
+import { openDoodleCellMenu, closeDoodleCellMenu } from '../../components/doodle-cell-menu.js';
 
 const getDoodle = (year, month) => readDoodle(year, month, { allowAdminEdit: true });
 
@@ -19,6 +23,8 @@ class DoodleEditSession {
     this.currentUser = currentUser;
     this.currentEdits = {}; // playerName → Set of selected dates
     this.originalState = {}; // playerName → Set of original selected dates (snapshot)
+    this.sitOutEdits = {}; // playerName → Set of staged sit-out dates
+    this.originalSitOuts = {}; // playerName → Set of saved sit-out dates (snapshot)
     this.listeners = new Set();
     this.isSaving = false; // Prevent concurrent saves
     this._captureCurrentState();
@@ -36,34 +42,49 @@ class DoodleEditSession {
         this.currentEdits[entry.name] = new Set(selected); // clone
       });
     }
+    this.originalSitOuts = getSitOutDates(this.yearMonth);
+    this.sitOutEdits = {};
   }
 
   isDirty() {
-    return Object.keys(this.currentEdits).some(player => this.hasChanges(player));
+    return [...Object.keys(this.currentEdits), ...Object.keys(this.sitOutEdits)]
+      .some(player => this.hasChanges(player));
   }
 
   hasChanges(playerName) {
     const editedSet = this.getEffectiveSelection(playerName);
     const originalSet = this.originalState[playerName] || new Set();
     return editedSet.size !== originalSet.size
-      || [...editedSet].some(date => !originalSet.has(date));
+      || [...editedSet].some(date => !originalSet.has(date))
+      || this.sitOutChanges(playerName).length > 0;
   }
 
-  addChange(playerName, dateStr) {
+  sitOutChanges(playerName) {
+    return diffSitOuts(playerName, this.originalSitOuts[playerName], this.getSitOuts(playerName));
+  }
+
+  isPending(playerName, dateStr) {
+    return this.getEffectiveSelection(playerName).has(dateStr) !== (this.originalState[playerName]?.has(dateStr) ?? false)
+      || this.getSitOuts(playerName).has(dateStr) !== (this.originalSitOuts[playerName]?.has(dateStr) ?? false);
+  }
+
+  applyAction(playerName, dateStr, action) {
     if (!this.currentEdits[playerName]) {
       this.currentEdits[playerName] = new Set(this.originalState[playerName] || []);
     }
-    const set = this.currentEdits[playerName];
-    if (set.has(dateStr)) {
-      set.delete(dateStr);
-    } else {
-      set.add(dateStr);
+    if (!this.sitOutEdits[playerName]) {
+      this.sitOutEdits[playerName] = new Set(this.originalSitOuts[playerName] || []);
     }
+    applyDoodleAction(this.currentEdits[playerName], this.sitOutEdits[playerName], dateStr, action);
     this._notifyChange();
   }
 
   getEffectiveSelection(playerName) {
     return this.currentEdits[playerName] || new Set();
+  }
+
+  getSitOuts(playerName) {
+    return this.sitOutEdits[playerName] || this.originalSitOuts[playerName] || new Set();
   }
 
   async save() {
@@ -92,9 +113,11 @@ class DoodleEditSession {
         const change = saveDoodle(playerName, year, month, selectedDates);
         if (change) pendingAlerts.push(change);
       }
+      const sitOuts = Object.keys(this.sitOutEdits).flatMap(player => this.sitOutChanges(player));
 
-      // Single batched write: availability plus the changelog entries it produced
-      await pushDoodleNow(ym, pendingAlerts);
+      // Single batched write: availability, its changelog entries and sit-outs
+      await pushDoodleNow(ym, pendingAlerts, sitOuts);
+      applySitOutChanges(sitOuts);
       void Promise.allSettled(
         pendingAlerts.map(change =>
           sendDoodleAlert(
@@ -309,6 +332,9 @@ export function renderDoodle(container, params = {}) {
     const userSelected = editSession
       ? new Set(editSession.getEffectiveSelection(currentUser))
       : new Set();
+    const userSitOuts = editSession
+      ? editSession.getSitOuts(currentUser)
+      : getSitOutDates(`${currentYear}-${String(currentMonth).padStart(2, '0')}`)[currentUser] || new Set();
     if (!editSession && doodleData) {
       const entry = doodleData.find(e => e.name === currentUser);
       if (entry && entry.selected) {
@@ -359,28 +385,18 @@ export function renderDoodle(container, params = {}) {
         + (isPast ? ' past' : '');
 
       // Mark as pending if in edit session but different from original
-      if (editSession && editSession.getEffectiveSelection(currentUser).has(dateStr)
-          && !(editSession.originalState[currentUser]?.has(dateStr))) {
+      if (editSession?.isPending(currentUser, dateStr)) {
         cell.classList.add('doodle-pending');
-      } else if (editSession && !editSession.getEffectiveSelection(currentUser).has(dateStr)
-          && editSession.originalState[currentUser]?.has(dateStr)) {
-        cell.classList.add('doodle-pending');
+      }
+      if (userSitOuts.has(dateStr)) {
+        cell.classList.add('sit-out');
+        cell.title = 'Volunteered to sit out';
       }
 
       cell.textContent = d;
 
       if (isPlayable && !isPast) {
-        cell.addEventListener('click', async () => {
-          if (!editSession) {
-            editSession = new DoodleEditSession(`${currentYear}-${String(currentMonth).padStart(2, '0')}`, currentUser);
-            setupEditSessionListeners();
-          }
-
-          editSession.addChange(currentUser, dateStr);
-          renderUserCalendar();
-          renderMatrix();
-          updateFooter();
-        });
+        cell.addEventListener('click', () => handleCellClick(cell, currentUser, dateStr));
       }
 
       grid.appendChild(cell);
@@ -404,13 +420,18 @@ export function renderDoodle(container, params = {}) {
     }
 
     // Collect players
+    const savedSitOuts = getSitOutDates(`${currentYear}-${String(currentMonth).padStart(2, '0')}`);
     const allPlayerSet = new Set();
     if (currentUser) allPlayerSet.add(currentUser);
     if (isAdmin) Store.getMembers().forEach(name => allPlayerSet.add(name));
     if (doodleData) {
       doodleData.forEach(entry => { if (entry.name) allPlayerSet.add(entry.name); });
     }
+    Object.keys(savedSitOuts).forEach(name => allPlayerSet.add(name));
     const allPlayers = [...allPlayerSet];
+    const sitOutsFor = player => (editSession?.hasChanges(player)
+      ? editSession.getSitOuts(player)
+      : savedSitOuts[player]) || new Set();
 
     // Build selections lookup - use edit session if active
     const selections = {};
@@ -436,7 +457,7 @@ export function renderDoodle(container, params = {}) {
     }
 
     const players = allPlayers
-      .filter(p => isAdmin || p === currentUser || visibleDates.some(d => selections[p].has(d)))
+      .filter(p => isAdmin || p === currentUser || visibleDates.some(d => selections[p].has(d) || sitOutsFor(p).has(d)))
       .sort((a, b) => a.localeCompare(b));
 
     const totals = {};
@@ -494,27 +515,19 @@ export function renderDoodle(container, params = {}) {
           + ((!canEdit || isPast) ? ' readonly' : '')
           + (isPast ? ' past' : '');
         cell.textContent = isSelected ? '✓' : '';
+        if (sitOutsFor(player).has(dateStr)) {
+          cell.classList.add('sit-out');
+          cell.textContent = '🙋';
+          cell.title = 'Volunteered to sit out';
+        }
 
         if (canEdit && !isPast) {
-          cell.addEventListener('click', async () => {
-            if (!editSession) {
-              editSession = new DoodleEditSession(`${currentYear}-${String(currentMonth).padStart(2, '0')}`, currentUser);
-              setupEditSessionListeners();
-            }
-            editSession.addChange(player, dateStr);
-            renderUserCalendar();
-            renderMatrix();
-            updateFooter();
-          });
+          cell.addEventListener('click', () => handleCellClick(cell, player, dateStr));
         }
 
         // Apply pending styling if in edit session
-        if (editSession && canEdit) {
-          const isEditedSelected = editSession.getEffectiveSelection(player).has(dateStr);
-          const wasOriginallySelected = editSession.originalState[player]?.has(dateStr) ?? false;
-          if (isEditedSelected !== wasOriginallySelected) {
-            cell.classList.add('doodle-pending');
-          }
+        if (editSession && canEdit && editSession.isPending(player, dateStr)) {
+          cell.classList.add('doodle-pending');
         }
 
         td.appendChild(cell);
@@ -564,6 +577,29 @@ export function renderDoodle(container, params = {}) {
 
     wrapper.appendChild(table);
     matrixContainer.appendChild(wrapper);
+  }
+
+  function handleCellClick(anchor, player, dateStr) {
+    if (!editSession) {
+      editSession = new DoodleEditSession(`${currentYear}-${String(currentMonth).padStart(2, '0')}`, currentUser);
+      setupEditSessionListeners();
+    }
+    const actions = doodleCellActions(
+      editSession.getEffectiveSelection(player).has(dateStr),
+      editSession.getSitOuts(player).has(dateStr),
+    );
+    if (!actions) {
+      applyCellAction(player, dateStr, 'register');
+      return;
+    }
+    openDoodleCellMenu(anchor, actions, action => applyCellAction(player, dateStr, action));
+  }
+
+  function applyCellAction(player, dateStr, action) {
+    editSession.applyAction(player, dateStr, action);
+    renderUserCalendar();
+    renderMatrix();
+    updateFooter();
   }
 
   function renderPlayerOverview() {
@@ -1002,6 +1038,7 @@ export function renderDoodle(container, params = {}) {
   return () => {
     unsubDoodle();
     cleanupEditSession();
+    closeDoodleCellMenu();
     window.removeEventListener('beforeunload', beforePageUnloadHandler);
     saveBar.remove();
   };

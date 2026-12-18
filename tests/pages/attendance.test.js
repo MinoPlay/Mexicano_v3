@@ -5,7 +5,8 @@ const ensureParticipationLoaded = vi.fn(async () => {
   cache.set('participation_2026-08', [{ date: '2026-08-20', players: ['Z'] }]);
   cache.set('supabase_res_participation_all', true);
 });
-vi.mock('../../js/services/backend.js', () => ({ ensureParticipationLoaded }));
+const loadSitOutVolunteers = vi.fn(async () => []);
+vi.mock('../../js/services/backend.js', () => ({ ensureParticipationLoaded, loadSitOutVolunteers }));
 import { Store } from '../../js/store.js';
 import { Cache } from '../../js/cache.js';
 import { renderAttendance } from '../../js/pages/attendance.js';
@@ -52,8 +53,8 @@ describe('Attendance page rendering', () => {
 
     const rows = [...container.querySelectorAll('tbody tr')]
       .map((row) => [...row.children].map((cell) => cell.textContent));
-    expect(rows[0]).toEqual(['1', 'A', '2', '2', '100.0%']);
-    expect(rows.find((row) => row[1] === 'E')).toEqual(['5', 'E', '1', '2', '50.0%']);
+    expect(rows[0]).toEqual(['1', 'A', '2', '2', '100.0%', '0']);
+    expect(rows.find((row) => row[1] === 'E')).toEqual(['5', 'E', '1', '2', '50.0%', '0']);
   });
 
   it('renders from participation rows alone, without any match history', () => {
@@ -72,7 +73,7 @@ describe('Attendance page rendering', () => {
       .click();
     const rows = [...container.querySelectorAll('tbody tr')]
       .map((row) => [...row.children].map((cell) => cell.textContent));
-    expect(rows[0]).toEqual(['1', 'A', '2', '2', '100.0%']);
+    expect(rows[0]).toEqual(['1', 'A', '2', '2', '100.0%', '0']);
   });
 
   it('loads full participation when only some months are cached', async () => {
@@ -90,5 +91,70 @@ describe('Attendance page rendering', () => {
       .click();
     const names = [...container.querySelectorAll('tbody tr')].map((row) => row.children[1].textContent);
     expect(names).toContain('Z');
+  });
+
+  describe('Volunteering column', () => {
+    const records = [
+      { playerId: 'a', name: 'A', date: '2026-09-15' },
+      { playerId: 'e', name: 'E', date: '2026-09-17' },
+      { playerId: 'a', name: 'A', date: '2025-03-04' },
+    ];
+    const statsRows = (container) => [...container.querySelectorAll('.data-table tbody tr')]
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+
+    beforeEach(() => {
+      Store.setSupabaseConfig({ url: 'https://example.supabase.co', anonKey: 'anon' });
+      Cache.set('supabase_res_participation_all', true);
+    });
+
+    it('shows all-time sit-out counts and opens the dates on click', async () => {
+      loadSitOutVolunteers.mockResolvedValueOnce(records);
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      renderAttendance(container);
+      [...container.querySelectorAll('.tab')].find((button) => button.textContent === 'Statistics').click();
+      await vi.waitFor(() => expect(statsRows(container)[0][5]).toBe('2'));
+
+      const headings = [...container.querySelectorAll('.data-table thead th')].slice(2);
+      expect(headings.map((heading) => heading.textContent)).toEqual(['Attended', 'Total', 'Attendance%', 'Volunteering']);
+      expect(headings.map((heading) => getComputedStyle(heading).textAlign)).toEqual(['center', 'center', 'center', 'center']);
+      expect(statsRows(container)[0]).toEqual(['1', 'A', '2', '2', '100.0%', '2']);
+      expect(statsRows(container).find((row) => row[1] === 'E')).toEqual(['5', 'E', '1', '2', '50.0%', '1']);
+      expect(statsRows(container).find((row) => row[1] === 'B')[5]).toBe('0');
+      for (const row of container.querySelectorAll('.data-table tbody tr')) {
+        expect([...row.cells].slice(2).map((cell) => getComputedStyle(cell).textAlign)).toEqual(['center', 'center', 'center', 'center']);
+      }
+      expect(container.querySelector('.sit-out-volunteers')).toBeNull();
+
+      container.querySelector('.data-table tbody tr .volunteering-link').click();
+      const dialog = document.querySelector('.dialog');
+      expect(dialog.querySelector('h2').textContent).toBe('A volunteered to sit out');
+      expect([...dialog.querySelectorAll('.leaderboard-name')].map((el) => el.textContent))
+        .toEqual(['4 Mar 2025', '15 Sep 2026']);
+    });
+
+    it('does not replace the calendar when volunteers finish loading after a tab switch', async () => {
+      let finish;
+      loadSitOutVolunteers.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+      const container = document.createElement('div');
+      renderAttendance(container);
+      [...container.querySelectorAll('.tab')].find((button) => button.textContent === 'Statistics').click();
+      await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+      [...container.querySelectorAll('.tab')].find((button) => button.textContent === 'Calendar').click();
+      finish(records);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(container.querySelectorAll('.attendance-day.has-tournament')).toHaveLength(2);
+      expect(container.querySelector('.data-table')).toBeNull();
+    });
+
+    it('keeps attendance statistics when volunteers fail to load', async () => {
+      loadSitOutVolunteers.mockRejectedValueOnce(new Error('offline'));
+      const container = document.createElement('div');
+      renderAttendance(container);
+      [...container.querySelectorAll('.tab')].find((button) => button.textContent === 'Statistics').click();
+      await vi.waitFor(() => expect(statsRows(container)[0][5]).toBe('—'));
+      expect(statsRows(container)[0]).toEqual(['1', 'A', '2', '2', '100.0%', '—']);
+      expect(container.querySelector('.volunteering-link')).toBeNull();
+    });
   });
 });

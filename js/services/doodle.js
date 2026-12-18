@@ -112,3 +112,57 @@ export function getChangelog(year, month) {
   return Store.getDoodleChangelog(yearMonth);
 }
 
+/** Saved sit-out dates for one month: playerName → Set of dates. */
+export function getSitOutDates(yearMonth) {
+  const byPlayer = {};
+  for (const record of Store.getSitOutVolunteers()) {
+    if (!record.date.startsWith(`${yearMonth}-`)) continue;
+    (byPlayer[record.name] ||= new Set()).add(record.date);
+  }
+  return byPlayer;
+}
+
+/** Menu actions for a clicked cell; null means register directly. */
+export function doodleCellActions(isSelected, isSitOut) {
+  if (isSitOut) return ['undo-sit-out'];
+  if (isSelected) return ['cancel', 'sit-out'];
+  return null;
+}
+
+/** Apply a Doodle cell action to one player's staged selection and sit-out sets. */
+export function applyDoodleAction(selected, sitOuts, date, action) {
+  if (action === 'register') {
+    selected.add(date);
+  } else if (action === 'cancel') {
+    selected.delete(date);
+  } else if (action === 'sit-out') {
+    selected.delete(date);
+    sitOuts.add(date);
+  } else if (action === 'undo-sit-out') {
+    sitOuts.delete(date);
+    selected.add(date);
+  }
+}
+
+/** Sit-out deltas for one player, sorted by date. */
+export function diffSitOuts(playerName, original = new Set(), edited = new Set()) {
+  return [
+    ...[...edited].filter(date => !original.has(date)).map(date => ({ name: playerName, date, volunteered: true })),
+    ...[...original].filter(date => !edited.has(date)).map(date => ({ name: playerName, date, volunteered: false })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Reflect saved sit-out deltas in the Store. */
+export function applySitOutChanges(sitOuts) {
+  if (!sitOuts.length) return;
+  const key = record => `${record.name}|${record.date}`;
+  const removed = new Set(sitOuts.filter(change => !change.volunteered).map(key));
+  const records = Store.getSitOutVolunteers().filter(record => !removed.has(key(record)));
+  for (const change of sitOuts) {
+    if (change.volunteered && !records.some(record => key(record) === key(change))) {
+      records.push({ playerId: null, name: change.name, date: change.date });
+    }
+  }
+  Store.setSitOutVolunteers(records);
+}
+

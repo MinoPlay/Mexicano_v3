@@ -4,7 +4,7 @@ import { networkFirst, shouldHandleRequest } from './js/sw-fetch.js';
 import { addNotification } from './js/services/notification-store.js';
 import { currentDeployId, getCacheName, isDesktopPath, isOwnCache } from './js/deploy-env.js';
 
-export const APP_VERSION = 164;
+export const APP_VERSION = 168;
 
 const DEPLOY_ID = currentDeployId();
 const DESKTOP = isDesktopPath(globalThis.location?.pathname);
@@ -61,12 +61,14 @@ const SHARED_ASSETS = [
   './js/components/player-profile.js',
   './js/components/leaderboard.js',
   './js/components/chart.js',
+  './js/components/doodle-cell-menu.js',
   './js/components/error-dialog.js',
   './js/components/install-prompt.js',
   './js/components/manual-attendance-dialog.js',
   './js/components/notification-bell.js',
   './js/components/onboarding-dialog.js',
   './js/components/refresh-dialog.js',
+  './js/components/sit-out-volunteers.js',
   './js/components/toast.js',
   './js/pages/git-logs.js',
   ...(DESKTOP ? [

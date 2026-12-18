@@ -165,3 +165,21 @@ export function buildYearMatrix(rows, year) {
     players: [...byPlayer.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
   };
 }
+
+/**
+ * All-time sit-out volunteers per player, grouped by player ID so renamed
+ * players keep their history. Sorted by count desc, name asc.
+ */
+export function summarizeSitOutVolunteers(records) {
+  const byPlayer = new Map();
+  for (const record of records) {
+    const key = record.playerId ?? record.name;
+    const row = byPlayer.get(key) || { name: record.name, count: 0, dates: [] };
+    row.count++;
+    row.dates.push(record.date);
+    byPlayer.set(key, row);
+  }
+  return [...byPlayer.values()]
+    .map(row => ({ ...row, dates: row.dates.sort() }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}

@@ -23,12 +23,12 @@ Scheduling:
 - The viewed month starts at the current month and changes with previous/next buttons in `renderNav()`.
 - Valid dates are Tuesdays and Thursdays from `getAllDatesInMonth(year, month)`.
 - Only playable dates today or later can be clicked. Past dates remain read-only.
-- Availability toggles from `renderUserCalendar()` or editable rows in `renderMatrix()`. Members edit only themselves; admins (`Store.isAdministrator()`) can edit any player in the matrix. The personal calendar stays bound to the logged-in user.
+- Cells in `renderUserCalendar()` and editable rows in `renderMatrix()` go through `handleCellClick()`. An unselected cell registers directly. A registered cell opens `openDoodleCellMenu()` with **Cancel registration** or **Volunteered to sit out**; a sit-out cell (`sit-out`, `🙋`) offers **Undo sit-out**. Members edit only themselves; admins (`Store.isAdministrator()`) can edit any player in the matrix. The personal calendar stays bound to the logged-in user.
 
 Edits:
 
 - Edits are staged in `DoodleEditSession`, not written immediately.
-- Dirty cells get `doodle-pending`, including edits to other players by an admin. Checkmarks and totals reflect staged selections.
+- Dirty cells get `doodle-pending` (`isPending()` covers selections and sit-outs), including edits to other players by an admin. Checkmarks and totals reflect staged selections; sit-outs never count toward totals.
 - A fixed save bar appears when the session is dirty. Save calls `DoodleEditSession.save()`; Cancel discards every player's staged changes, including entries not yet saved, and re-renders.
 - Route changes and browser unload are blocked while dirty through `State.addRouteBlocker()` and `beforeunload`.
 
@@ -39,7 +39,7 @@ Saving runs through `DoodleEditSession.save()`:
 2. Re-pull the latest month via `pullDoodleMonth(ym)` so edits are applied on top of the current Supabase state.
 3. Apply only locally changed players' selections with `saveDoodle(playerName, year, month, selectedDates)`. Untouched players keep their freshly pulled remote selections.
 4. Collect the returned changelog entries as pending Telegram alerts.
-5. Push the month immediately with `pushDoodleNow(ym, changes)` — one batched `save_doodle` mutation carrying only the changed players' availability entries (members may write only their own) plus the new changelog entries.
+5. Push the month immediately with `pushDoodleNow(ym, changes, sitOuts)` — one batched `save_doodle` mutation carrying only the changed players' availability entries (members may write only their own), the new changelog entries and sit-out deltas `{ name, date, volunteered }`. The server writes them in one transaction (`save_doodle_changes`). On success `applySitOutChanges()` updates `Store.getSitOutVolunteers()`.
 6. Fire `sendDoodleAlert()` for each changed player after the write succeeds.
 7. Call `cancelPendingSync()` and show `Doodle saved`.
 
@@ -69,7 +69,8 @@ Route/month loading:
 
 ## Key Files & Symbols
 - `js/desktop/pages/doodle.js` — exports `renderDoodle`; defines `DoodleEditSession`, `buildEloMap`, `formatDay`, `renderNav`, `renderUserCalendar`, `renderMatrix`, `renderPlayerOverview`, `renderChangelog`, save bar, unsaved-change modal, and route-blocking cleanup.
-- `js/services/doodle.js` — `getAllDatesInMonth`, `getDoodle`, `saveDoodle`, `deleteDoodle`, `logDoodleChange`, and `getChangelog`.
+- `js/services/doodle.js` — `getAllDatesInMonth`, `getDoodle`, `saveDoodle`, `deleteDoodle`, `logDoodleChange`, `getChangelog`, and sit-out helpers `getSitOutDates`, `doodleCellActions`, `applyDoodleAction`, `diffSitOuts`, `applySitOutChanges`.
+- `js/components/doodle-cell-menu.js` — `openDoodleCellMenu`, `closeDoodleCellMenu`.
 - `js/services/attendance.js` — `buildMonthParticipation` for Player Overview.
 - `js/services/backend.js` — `pullDoodleMonth`, `pushDoodleNow`, `cancelPendingSync`, `clearSessionTTL`, and `pullMonthlyOverview`.
 - `js/services/telegram.js` — `sendDoodleAlert`.
@@ -92,6 +93,8 @@ Monthly doodle availability is stored under `doodle_<YYYY-MM>` and shaped as:
 
 Monthly changelog entries contain `playerName`, `yearMonth`, `selectedAdded`, `selectedRemoved`, and `timestamp`.
 
+Sit-out volunteers are stored under `sit_out_volunteers` as `[{ playerId, name, date }]` (all history, loaded with the month by `loadSitOutVolunteers()`).
+
 Player Overview uses monthly overview rows, match rows, and manual attendance entries. Create Tournament shortcuts pass selected names through the URL query string.
 
 ## Sub-tabs / Sections
@@ -106,6 +109,7 @@ There are no route-level sub-tabs. Sections are:
 
 ## Related Feature Docs
 - `.github/features/doodle-scheduling.md` — canonical doodle scheduling rules, data schema, and edge cases.
+- `.github/features/sit-out-volunteers.md` — cancel vs volunteer-to-sit-out actions, persistence, and backfill.
 - `.github/features/telegram-alerts.md` — Telegram relay architecture and doodle alert behavior.
 - `.github/features/desktop-ui.md` — Doodle two-column desktop layout.
 

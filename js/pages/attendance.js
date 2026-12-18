@@ -1,5 +1,6 @@
 import { getMonthlyAttendance, getAttendanceStatistics, getParticipationRows } from '../services/attendance.js';
 import { Store } from '../store.js';
+import { watchVolunteering, volunteeringCount, fillVolunteeringCell } from '../components/sit-out-volunteers.js';
 
 // ─── Helpers ───
 
@@ -145,13 +146,16 @@ function renderStatsTable(el, allMatches) {
     { key: 'attended', label: 'Attended', cls: 'num-cell' },
     { key: 'total', label: 'Total', cls: 'num-cell' },
     { key: 'rate', label: 'Attendance%', cls: 'num-cell' },
+    { key: 'volunteering', label: 'Volunteering', cls: 'num-cell' },
   ];
+  let volunteering = null;
+  let renderedTable = null;
 
   let sortCol = 'attended';
   let sortDir = 'desc';
 
   function sortedData() {
-    const rows = stats.map((s, i) => ({ ...s, rank: i + 1 }));
+    const rows = stats.map((s, i) => ({ ...s, rank: i + 1, volunteering: volunteeringCount(volunteering, s.name) }));
     rows.sort((a, b) => {
       let av = a[sortCol], bv = b[sortCol];
       if (typeof av === 'string') av = av.toLowerCase();
@@ -177,6 +181,7 @@ function renderStatsTable(el, allMatches) {
       const th = document.createElement('th');
       th.textContent = col.label;
       th.className = col.cls || '';
+      if (col.cls === 'num-cell') th.style.textAlign = 'center';
       if (col.key === sortCol) th.classList.add(sortDir === 'asc' ? 'sort-asc' : 'sort-desc');
       if (col.key !== 'rank') {
         th.addEventListener('click', () => {
@@ -196,8 +201,11 @@ function renderStatsTable(el, allMatches) {
       columns.forEach(col => {
         const td = document.createElement('td');
         td.className = col.cls || '';
+        if (col.cls === 'num-cell') td.style.textAlign = 'center';
         if (col.key === 'rate') {
           td.textContent = ((row.rate ?? 0) * 100).toFixed(1) + '%';
+        } else if (col.key === 'volunteering') {
+          fillVolunteeringCell(td, volunteering, row.name);
         } else {
           td.textContent = row[col.key] ?? '';
         }
@@ -208,9 +216,15 @@ function renderStatsTable(el, allMatches) {
     table.appendChild(tbody);
     wrapper.appendChild(table);
     el.appendChild(wrapper);
+    renderedTable = wrapper;
   }
 
-  render();
+  watchVolunteering((state) => {
+    volunteering = state;
+    // The table may have been replaced (e.g. another tab) before the load finished.
+    if (renderedTable && !el.contains(renderedTable)) return;
+    render();
+  });
 }
 
 // ─── Main Render ───

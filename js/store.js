@@ -163,6 +163,15 @@ export const Store = {
     Cache.set(`doodle_changelog_${yearMonth}`, entries);
   },
 
+  // Doodle sit-out volunteers, all history: [{ playerId, name, date }].
+  getSitOutVolunteers() {
+    return Cache.get('sit_out_volunteers') || [];
+  },
+
+  setSitOutVolunteers(records) {
+    Cache.set('sit_out_volunteers', records);
+  },
+
   // Manual (no-tournament) attendance entries.
   // Shape: [{ date: 'YYYY-MM-DD', players: ['Name', ...], note: '' }]
 
