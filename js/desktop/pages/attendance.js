@@ -1,7 +1,7 @@
 import { getMonthlyAttendance, getAttendanceStatistics, getParticipationRows, buildYearMatrix } from '../../services/attendance.js';
 import { heatColor } from '../components/chart.js';
 import { Store } from '../../store.js';
-import { watchVolunteering, volunteeringCount, fillVolunteeringCell } from '../../components/sit-out-volunteers.js';
+import { createVolunteeringPeriodFilter, filterVolunteering, watchVolunteering, volunteeringCount, fillVolunteeringCell } from '../../components/sit-out-volunteers.js';
 
 // ─── Helpers ───
 
@@ -151,13 +151,19 @@ function renderStatsTable(el, allMatches) {
     { key: 'rate', label: 'Attendance%', cls: 'num-cell' },
     { key: 'volunteering', label: 'Volunteering', cls: 'num-cell' },
   ];
-  let volunteering = null;
-  let renderedTable = null;
+  let allVolunteering = null;
+  let volunteeringDays = 0;
+  const wrapper = document.createElement('div');
+  wrapper.className = 'data-table';
+  el.append(createVolunteeringPeriodFilter((days) => {
+    volunteeringDays = days;
+    render();
+  }), wrapper);
 
   let sortCol = 'attended';
   let sortDir = 'desc';
 
-  function sortedData() {
+  function sortedData(volunteering) {
     const rows = stats.map((s, i) => ({ ...s, rank: i + 1, volunteering: volunteeringCount(volunteering, s.name) }));
     rows.sort((a, b) => {
       let av = a[sortCol], bv = b[sortCol];
@@ -172,10 +178,8 @@ function renderStatsTable(el, allMatches) {
   }
 
   function render() {
-    el.innerHTML = '';
-    const rows = sortedData();
-    const wrapper = document.createElement('div');
-    wrapper.className = 'data-table';
+    const volunteering = filterVolunteering(allVolunteering, volunteeringDays);
+    const rows = sortedData(volunteering);
     const table = document.createElement('table');
 
     const thead = document.createElement('thead');
@@ -217,15 +221,12 @@ function renderStatsTable(el, allMatches) {
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
-    wrapper.appendChild(table);
-    el.appendChild(wrapper);
-    renderedTable = wrapper;
+    wrapper.replaceChildren(table);
   }
 
   watchVolunteering((state) => {
-    volunteering = state;
-    // The table may have been replaced (e.g. another tab) before the load finished.
-    if (renderedTable && !el.contains(renderedTable)) return;
+    if (!el.contains(wrapper)) return;
+    allVolunteering = state;
     render();
   });
 }

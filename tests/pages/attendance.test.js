@@ -133,6 +133,26 @@ describe('Attendance page rendering', () => {
         .toEqual(['4 Mar 2025', '15 Sep 2026']);
     });
 
+    it('keeps the selected period when volunteering finishes loading', async ({ onTestFinished }) => {
+      vi.setSystemTime(new Date(2026, 11, 18, 12));
+      onTestFinished(() => vi.useRealTimers());
+      let finish;
+      loadSitOutVolunteers.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+      const container = document.createElement('div');
+      renderAttendance(container);
+      [...container.querySelectorAll('.tab')].find(button => button.textContent === 'Statistics').click();
+      const period = container.querySelector('label select');
+      expect(period?.selectedOptions[0].textContent).toBe('All-time');
+      period.selectedIndex = 2;
+      period.dispatchEvent(new Event('change'));
+      expect(statsRows(container)[0][5]).toBe('…');
+      await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+      finish([...records, { playerId: 'a', name: 'A', date: '2026-12-18' }]);
+      await vi.waitFor(() => expect(statsRows(container)[0]).toEqual(['1', 'A', '2', '2', '100.0%', '1']));
+      expect(period.options[period.selectedIndex].textContent).toBe('Last 6 days');
+      expect(container.querySelector('label select')).toBe(period);
+    });
+
     it('does not replace the calendar when volunteers finish loading after a tab switch', async () => {
       let finish;
       loadSitOutVolunteers.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
