@@ -16,6 +16,7 @@ Always bump version as final step (no git hook does this — manual). Increment 
 ## Skill Topology
 Dev flow lives in skills under `.github/skills/*/SKILL.md`. All caveman.
 
+- `feature-map` — start at `docs/features/README.md` before changing user- or operator-facing behavior. Keep the map and its verification recipes current alongside the canonical `.github/features/` specs.
 - `mexicano-tdd` — single inline pipeline skill for feature work. Drives ONE feature
   end-to-end: research (read/update `.github/features/<feature>.md` + acceptance pairs) →
   FAILING vitest (RED) → minimal `js/` change (GREEN) → finalize (full vitest + `sw.js` cache bump).
@@ -53,7 +54,7 @@ Rules:
   test under `tests/**` that reproduces it (RED, confirmed failing for the right reason), THEN
   fix the code under `js/**` until that test passes (GREEN), and confirm the full suite still
   passes (`npx vitest run`). Never fix a bug without a reproducing test.
-- Tests edited only under `tests/**`; implementation only under `js/**`; MD only
-  `.github/features/*.md`; `sw.js` cache bump is the finalize step (once per feature).
+- Tests edited only under `tests/**`; implementation only under `js/**`; canonical specs under
+  `.github/features/*.md`, map summaries under `docs/features/`; `sw.js` cache bump is the finalize step (once per feature).
 - TDD runner: `npx vitest run <file>` (targeted), `npx vitest run` (full).
 - Never push to github without explicit user request. Always report findings, blockers, and results in clear format (see below).

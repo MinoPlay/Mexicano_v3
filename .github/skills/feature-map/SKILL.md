@@ -1,0 +1,9 @@
+---
+name: feature-map
+description: Maintain the Mexicano Feature Map. Use before adding, removing, or changing user- or operator-facing features, routes, API endpoints, commands, jobs, or expected behavior, including bug fixes and changes to permissions or validation.
+---
+
+1. Find the workflow in `docs/features/README.md`. Before editing behavior, read the relevant `docs/features/<feature>.md`, its linked canonical specs in `.github/features/`, and any matching tab skill. If the workflow is missing, trace the current entry points and tests; create a map page and index row for a new active workflow. Do not treat legacy notes as current behavior without code evidence.
+2. Follow the existing Mexicano implementation and TDD workflow. Update the canonical spec when its contract changes, and update the affected map page and `docs/features/README.md` in the same change. Keep the index's coverage, entry points, status, and links accurate; if its row still describes the changed feature accurately, leave it unchanged. For removed workflows, remove stale Active entries. Put supporting endpoints, commands, and jobs under the workflow they serve; split out independently usable workflows. Internal-only refactors with no observable change do not require doc edits.
+3. Keep each page concise: Purpose, Entry Points, Expected Behavior, Edge Cases & Constraints, and Verification Recipe. Link to the detailed specs instead of copying them. Use exact hash routes, HTTP methods and paths, or key source files, and give existing test commands or manual steps with expected results.
+4. Run the recipe after the change. Verify changed links, and report failed, skipped, or manual-only checks explicitly. Use test or staging data for checks that mutate state or send notifications; do not run production jobs just to verify the map.

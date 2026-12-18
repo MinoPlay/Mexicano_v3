@@ -13,6 +13,7 @@ Drive ONE Mexicano feature through strict TDD, inline, in this conversation. Cav
 
 ## Truth
 `.github/features/*.md` = truth. Read matching MD first. Missing -> create. Stale -> update.
+Use the [feature-map skill](../feature-map/SKILL.md) to find and maintain the corresponding summary and verification recipe.
 
 ## Paths (by feature/tab)
 - Feature MD: `.github/features/<feature>.md`
@@ -33,7 +34,7 @@ Drive ONE Mexicano feature through strict TDD, inline, in this conversation. Cav
    Bump version: `APP_VERSION` +1 in `sw.js` (only edit — `sw.js` declares it & derives `CACHE_NAME`; `js/version.js` imports it). Manual, last step, once.
 
 ## Hard limits
-- Tests edited only under `tests/**`. Implementation only under `js/**`. MD only `.github/features/*.md`.
+- Tests edited only under `tests/**`. Implementation only under `js/**`. Keep canonical specs under `.github/features/` and map summaries under `docs/features/`.
 - Failing test (hardcoded expected data) FIRST, then impl to green. Never green-by-accident.
 - Minimal scope: implement only what the test demands. No extra features, no refactors.
 - No new deps. No npm build. Match existing patterns (router, store, state, services).

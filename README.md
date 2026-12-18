@@ -118,6 +118,7 @@ AI-assisted development. They replace the older `.github/agents/*` sub-agent set
 
 | Skill | Use when | Does |
 |---|---|---|
+| [**feature-map**](.github/skills/feature-map/SKILL.md) | Change user- or operator-facing behavior | Find the [Feature Map](docs/features/README.md), read the linked canonical spec, and maintain the map and verification recipes |
 | **mexicano-tdd** | Add, change, fix, or implement a feature/tab (home, tournaments, statistics, elo-charts, attendance, doodle, logs, settings, …) | Inline TDD pipeline: research (read/update feature MD + acceptance pairs) → failing Vitest (RED) → minimal `js/` change (GREEN) → finalize (full suite + bump `sw.js` `CACHE_NAME`) |
 | **mexicano-architect** | Design / tech decisions, PWA & service-worker questions, GitHub-as-backend data shape, general guidance not tied to one TDD change | MD-first architect guidance (PWA, Vanilla JS, GitHub-as-backend). No test pipeline |
 
@@ -128,8 +129,8 @@ Conventions enforced by the skills:
 
 - `.github/features/*.md` = source of truth. Read first, update on behavior change.
 - Failing test (hardcoded expected data) FIRST, then implementation to green.
-- Scope: tests only under `tests/**`, implementation only under `js/**`, feature docs only
-  under `.github/features/*.md`; `sw.js` `CACHE_NAME` bump is the finalize step (once per feature).
+- Scope: tests only under `tests/**`, implementation only under `js/**`, canonical specs under
+  `.github/features/*.md`, and map summaries under `docs/features/`; `sw.js` cache bump is the finalize step (once per feature).
 - No frameworks, no build step, no new dependencies — Vanilla JS PWA.
 
 > Communication-style skills (`caveman`, etc.) live separately under `.agents/skills/` and are
