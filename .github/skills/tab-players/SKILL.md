@@ -34,20 +34,23 @@ Players hub:
   own panels only when needed. Grid toolbars wrap when controls no longer fit on one row.
 - Members only defaults on when `Store.getMembers()` has members. This roster contains only Supabase
   players with `active = true`; inactive historical players remain available in match history but
-  are hidden while the toggle is checked. Toggling it calls `grid.setRows(visible())`.
+  are excluded from the master grid, Partners and Opponents tables, and all four relationship picks
+  while the toggle is checked. Toggling refreshes the grid and the existing profile without changing
+  the selection or filtering its overall stats, ELO, tournaments, or recent matches.
 - Row clicks select a player, call `grid.setSelected(name)`, update URL query `?p=` with `history.replaceState`, and render the right detail panel.
 - The current user is selected by default when present; otherwise the first visible row is selected.
 - Checking two or more rows reveals the Compare button and links to `#/players/compare?p=a,b`.
 
 Player detail:
 
-- `renderDetail(el, name, matches, row, onPlayer)` calls `buildPlayerDetail(name, matches)`.
+- `renderDetail` calls `buildPlayerDetail` with full match history and an optional active-counterpart filter.
 - The hero shows rank, last played, and a Compare link seeded with the current player.
 - KPI cards show ELO, peak ELO, win rate, average points, tournaments, podiums, and win types.
 - Detail KPI cards use denser minimum widths and padding than dashboard KPI cards.
 - Picks show best partner, worst partner, nemesis, and favourite victim.
 - `createLineChart()` renders ELO history.
 - Four nested `createDataGrid()` tables show Partners, Opponents, Tournaments, and Recent matches.
+- Partners and Opponents default to descending Win%.
 - Clicks on `[data-player]` inside detail select that player in the hub.
 
 Compare:

@@ -158,11 +158,15 @@ function pickBy(list, minGames, key, dir) {
   });
 }
 
-export function buildPlayerDetail(name, matches, { minGames = 3, recent = 15, altSnapshots } = {}) {
+export function buildPlayerDetail(name, matches, { minGames = 3, recent = 15, altSnapshots, includeCounterpart } = {}) {
   const sorted = validSorted(matches);
   const mine = sorted.filter(m => involvesPlayer(m, name));
-  const partners = calculatePartnershipStats(name, sorted).sort((a, b) => b.winRate - a.winRate || b.gamesPlayed - a.gamesPlayed);
-  const opponents = calculateOpponentStats(name, sorted).sort((a, b) => a.winRate - b.winRate || b.gamesPlayed - a.gamesPlayed);
+  const partners = calculatePartnershipStats(name, sorted)
+    .filter(row => !includeCounterpart || includeCounterpart(row.partnerName))
+    .sort((a, b) => b.winRate - a.winRate || b.gamesPlayed - a.gamesPlayed);
+  const opponents = calculateOpponentStats(name, sorted)
+    .filter(row => !includeCounterpart || includeCounterpart(row.opponentName))
+    .sort((a, b) => a.winRate - b.winRate || b.gamesPlayed - a.gamesPlayed);
 
   const { dates, endOfDate } = runElo(sorted);
   const myDates = new Set(mine.map(m => m.date));

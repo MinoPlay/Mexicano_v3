@@ -112,10 +112,14 @@ Zero-zero matches (0-0) ignored everywhere (same as statistics service).
   (search, "members only" toggle, sortable, sparkline + form cells, checkbox multi-select).
   Right: inline detail from `buildPlayerDetail` (KPIs, ELO chart, partners/opponents tables,
   tournament history, recent matches). `?p=<name>` selects player. "Compare (n)" → compare route.
+  The Partners and Opponents tables default to highest Win% first.
   Route loads the full snapshot (`/__full__` scope). The snapshot loads every player so inactive
   historical participants still resolve in match history, while `Store.getMembers()` contains only
-  players whose Supabase `players.active` value is `true`. "Members only" defaults on and filters
-  the historical player rows against that active roster.
+  players whose Supabase `players.active` value is `true`. When the roster is available, "Members only"
+  defaults on and filters the player grid and the selected profile's Partners and Opponents rows
+  against that roster. The four relationship picks are recalculated from those eligible rows using
+  the existing game minimum. Turning the filter off restores historical players; the selected
+  profile, its overall stats, Elo, tournament history, and recent matches remain unchanged.
 - **Compare** `/players/compare?p=a,b,c` (NEW) — KPI table (players as columns), overlaid ELO line
   chart, pairwise H2H table (`buildHeadToHead`). Full snapshot.
 - **Statistics** — no sub-tabs. dash-grid: statistics panel (span-7) | attendance panel (span-5),

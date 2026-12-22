@@ -77,12 +77,12 @@ function pick(label, entry, nameKey) {
   </div>`;
 }
 
-function renderDetail(el, name, matches, row, onPlayer, altSnapshots) {
+function renderDetail(el, name, matches, row, onPlayer, altSnapshots, includeCounterpart) {
   if (!name) {
     el.innerHTML = '<div class="panel"><div class="panel-body empty-state"><div class="empty-state-icon">👈</div><div class="empty-state-text">Select a player</div></div></div>';
     return () => {};
   }
-  const d = buildPlayerDetail(name, matches, { altSnapshots });
+  const d = buildPlayerDetail(name, matches, { altSnapshots, includeCounterpart });
   const s = d.summary;
   const gp = s.totalWins + s.totalLosses;
   const tracks = enabledEloTracks();
@@ -159,8 +159,8 @@ function renderDetail(el, name, matches, row, onPlayer, altSnapshots) {
     { key: 'winRate', label: 'Win%', align: 'right', format: (v) => v.toFixed(1) },
   ];
   const grids = [
-    ['#pd-partners', createDataGrid({ columns: pairCols('partnerName'), rows: d.partners, rowKey: 'partnerName', sort: { key: 'gamesPlayed', dir: 'desc' }, maxHeight: '320px' })],
-    ['#pd-opponents', createDataGrid({ columns: pairCols('opponentName'), rows: d.opponents, rowKey: 'opponentName', sort: { key: 'gamesPlayed', dir: 'desc' }, maxHeight: '320px' })],
+    ['#pd-partners', createDataGrid({ columns: pairCols('partnerName'), rows: d.partners, rowKey: 'partnerName', sort: { key: 'winRate', dir: 'desc' }, maxHeight: '320px' })],
+    ['#pd-opponents', createDataGrid({ columns: pairCols('opponentName'), rows: d.opponents, rowKey: 'opponentName', sort: { key: 'winRate', dir: 'desc' }, maxHeight: '320px' })],
     ['#pd-tournaments', createDataGrid({
       columns: [
         { key: 'date', label: 'Date', type: 'str', defaultDir: 'desc', html: (v) => `<a href="#/tournament/${v}">${formatShortDate(v)}</a>` },
@@ -218,20 +218,26 @@ export function renderPlayers(container, params = {}) {
   const altSnapshots = Store.isMatchesFullyLoaded() ? getAvailableAltEloSnapshots(matches) : null;
   const allRows = buildPlayerRows(matches, { altSnapshots }).map((r, i) => ({ ...r, rank: i + 1 }));
   const members = new Set((Store.getMembers() || []).map(n => n.toLowerCase()));
+  const isMember = (name) => members.has(name.toLowerCase());
   let membersOnly = members.size > 0;
-  const visible = () => (membersOnly ? allRows.filter(r => members.has(r.name.toLowerCase())) : allRows);
+  const visible = () => (membersOnly ? allRows.filter(r => isMember(r.name)) : allRows);
   const rowByName = new Map(allRows.map(r => [r.name, r]));
 
   let selected = params.p && rowByName.has(params.p) ? params.p : null;
   let cleanupDetail = () => {};
+
+  function refreshDetail() {
+    cleanupDetail();
+    cleanupDetail = renderDetail(detail, selected, matches, rowByName.get(selected), select, altSnapshots,
+      membersOnly ? isMember : undefined);
+  }
 
   function select(name) {
     if (!rowByName.has(name)) return;
     selected = name;
     grid.setSelected(name);
     setUrlParam(name);
-    cleanupDetail();
-    cleanupDetail = renderDetail(detail, name, matches, rowByName.get(name), select, altSnapshots);
+    refreshDetail();
   }
 
   const grid = createDataGrid({
@@ -255,6 +261,7 @@ export function renderPlayers(container, params = {}) {
   grid.el.querySelector('#players-members-only')?.addEventListener('change', (e) => {
     membersOnly = e.target.checked;
     grid.setRows(visible());
+    if (selected) refreshDetail();
   });
 
   if (!selected) {
