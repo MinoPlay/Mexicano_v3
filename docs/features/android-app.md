@@ -10,7 +10,7 @@ Build and sideload the mobile app as an Android APK, with the same core workflow
 
 ## Expected Behavior
 
-- Stage and bundle the mobile web assets. The debug command builds an installable development APK; the signed release workflow publishes a workflow artifact, and tag runs attach the APK to its GitHub Release.
+- Stage and bundle the mobile web assets. The debug command builds an installable development APK; the signed release workflow publishes a workflow artifact and attaches it to a GitHub Release. Manual runs use `v1.0.<APP_VERSION>`; tag runs use the triggering tag.
 - The app handles the Android magic-link callback and offers shared-code sign-in. Cached reads and reconnect behavior use the bundled app rather than a browser service worker.
 
 ## Edge Cases & Constraints
@@ -21,5 +21,7 @@ Build and sideload the mobile app as an Android APK, with the same core workflow
 ## Verification Recipe
 
 `npx vitest run tests/android-packaging.test.js tests/services/platform.test.js tests/components/onboarding-dialog.test.js`
+
+The packaging tests exercise manual and tag-triggered release selection with a mocked GitHub CLI; no release is published.
 
 With the Android toolchain, build a debug APK, install it on a test device, and verify app startup, the staging magic-link callback, and the unavailable Web Push control. Real-device rendering and signing are not verified by Vitest.

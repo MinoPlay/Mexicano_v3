@@ -1,8 +1,54 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 describe('Android Capacitor packaging', () => {
+  it.each([
+    ['branch', 'main', false, 'v1.0.164', 'create'],
+    ['branch', 'main', true, 'v1.0.164', 'upload'],
+    ['tag', 'v1.0.160', false, 'v1.0.160', 'create'],
+    ['tag', 'v1.0.160', true, 'v1.0.160', 'upload'],
+  ])('publishes %s ref %s (existing: %s) to %s using %s', (refType, refName, exists, tag, action) => {
+    const workflow = fs.readFileSync(path.resolve('.github/workflows/android-apk.yml'), 'utf8');
+    const script = workflow.match(/- name: Publish tagged GitHub Release APK[\s\S]*?\n        run: \|\n((?:          .*\n?)+)/)?.[1];
+    expect(script).toBeTruthy();
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mexicano-release-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'sw.js'), 'export const APP_VERSION = 164;\n');
+      const mock = `gh() {
+        if [ "$2" = view ]; then return "$RELEASE_EXISTS"; fi
+        printf '%s\\n' "$@" > "$CALL_FILE"
+      }\n`;
+      execFileSync('bash', ['-e', '-c', mock + script], {
+        cwd: dir,
+        env: {
+          ...process.env,
+          GITHUB_REF_TYPE: refType,
+          GITHUB_REF_NAME: refName,
+          GITHUB_SHA: 'abc123',
+          APK_PATH: '/tmp/mexicano-1.0.164.apk',
+          RELEASE_EXISTS: exists ? '0' : '1',
+          CALL_FILE: path.join(dir, 'call'),
+        },
+      });
+      const args = fs.readFileSync(path.join(dir, 'call'), 'utf8').trim().split('\n');
+      expect(args.slice(0, 4)).toEqual(['release', action, tag, '/tmp/mexicano-1.0.164.apk']);
+      if (!exists) {
+        expect(args).toContain('--generate-notes');
+        expect(args).toContain('--title');
+        expect(args[args.indexOf('--title') + 1]).toBe(tag);
+        expect(args[args.indexOf('--target') + 1]).toBe('abc123');
+      } else {
+        expect(args).toContain('--clobber');
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('installs supported SDK packages instead of the removed tools package', () => {
     const workflow = fs.readFileSync(
       path.resolve('.github/workflows/android-apk.yml'),

@@ -78,8 +78,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APK_PATH: ${{ steps.apk.outputs.path }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$APK_PATH" --clobber
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            RELEASE_TAG="$GITHUB_REF_NAME"
           else
-            gh release create "$GITHUB_REF_NAME" "$APK_PATH" --generate-notes
+            APP_VERSION="$(sed -nE 's/^export const APP_VERSION = ([0-9]+);$/\1/p' sw.js)"
+            test -n "$APP_VERSION"
+            RELEASE_TAG="v1.0.$APP_VERSION"
+          fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_PATH" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$APK_PATH" --title "$RELEASE_TAG" --target "$GITHUB_SHA" --generate-notes
           fi
